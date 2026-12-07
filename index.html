@@ -459,6 +459,30 @@
       height: 245px;
     }
 
+    .regression-summary {
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px dashed rgba(212, 175, 55, 0.35);
+      font-size: 11px;
+      color: #EAE0D5;
+      line-height: 1.6;
+    }
+
+    .regression-formula {
+      color: var(--gold-light);
+      font-weight: 700;
+      font-family: var(--font-serif);
+      margin-bottom: 4px;
+    }
+
+    .approx-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 10px;
+      margin-top: 4px;
+      color: #D6CBB8;
+    }
+
     .treatise-paper {
       background: #FCF9F2;
       border: 2px solid var(--border-ink);
@@ -773,8 +797,8 @@
       },
       bar: {
         id: 'bar',
-        label: '対比相関図（縦軸：A数値 ／ 横軸：B数値）',
-        shortLabel: 'A/B相関図'
+        label: '対比相関図（縦軸A／横軸B・近似値＆近似曲線）',
+        shortLabel: 'A/B相関図（近似付）'
       },
       pie: {
         id: 'pie',
@@ -1032,7 +1056,7 @@
             title: '夜半の画面を閉じ、暁の集中を拓く',
             genre: '生活習慣',
             hypothesis: '就寝90分前以降は画面を閉じ、紙の本か星図・静かな音に切り替えると、深い休息と朝の集中時間が伸びるのではないか。',
-            experimentSummary: '就寝90分前のデジタル断ちを複数日実施。同一日の記録は合算して推移を観測し、深夜スマホ利用時間（横軸B）と集中時間（縦軸A）の関係を分析した。',
+            experimentSummary: '就寝90分前のデジタル断ちを複数日実施。同一日の記録は合算して推移を観測し、深夜スマホ利用時間（横軸B）と集中時間（縦軸A）の相関と近似直線を分析した。',
             selectedCharts: ['line', 'bar'],
             conclusion: '就寝90分前の遮断は意志力ではなく「端末を手の届かない位置に置く物理的配置」で再現性が高まる。夜の静寂が翌朝の視界を澄ませる。',
             publishStatus: '公開（発表済み）',
@@ -1876,8 +1900,8 @@
             <label class="checkbox-card">
               <input type="checkbox" class="plan-chart-cb" value="bar" ${selectedChartTypes.includes('bar') ? 'checked' : ''} onchange="toggleChartConfigFields()" />
               <div>
-                <strong>2. 対比相関図（縦軸：A数値 ／ 横軸：B数値）</strong>
-                <div class="form-hint">A数値を縦軸、B数値を横軸とした散布図（相関図）を描画します</div>
+                <strong>2. 対比相関図（縦軸A／横軸B・近似値＆近似曲線）</strong>
+                <div class="form-hint">A数値を縦軸、B数値を横軸とした相関図に近似直線・近似値を表示します</div>
               </div>
             </label>
             <label class="checkbox-card">
@@ -2647,8 +2671,85 @@
     }
 
     /* =========================================================================
-       4. 分析ページ（同一日付加算の折れ線 ＋ A縦軸/B横軸の相関図 ＋ 直接記録）
+       4. 分析ページ（同一日付加算の折れ線 ＋ A縦軸/B横軸の相関図＋近似曲線・近似値）
        ========================================================================= */
+    function computeLinearRegression(points) {
+      if (!Array.isArray(points) || points.length < 2) return null;
+      const n = points.length;
+      let sumX = 0, sumY = 0, sumXY = 0, sumXX = 0;
+      for (const pt of points) {
+        sumX += pt.x;
+        sumY += pt.y;
+        sumXY += pt.x * pt.y;
+        sumXX += pt.x * pt.x;
+      }
+      const denom = n * sumXX - sumX * sumX;
+      if (Math.abs(denom) < 1e-12) return null;
+
+      const slope = (n * sumXY - sumX * sumY) / denom;
+      const intercept = (sumY - slope * sumX) / n;
+
+      const meanY = sumY / n;
+      let ssTot = 0;
+      let ssRes = 0;
+      for (const pt of points) {
+        const pred = slope * pt.x + intercept;
+        ssTot += Math.pow(pt.y - meanY, 2);
+        ssRes += Math.pow(pt.y - pred, 2);
+      }
+      const r2 = ssTot > 1e-12 ? Math.max(0, Math.min(1, 1 - ssRes / ssTot)) : 0;
+
+      const predict = x => slope * x + intercept;
+      return { slope, intercept, r2, predict };
+    }
+
+    function roundNum(num, digits = 2) {
+      const factor = Math.pow(10, digits);
+      return Math.round(Number(num) * factor) / factor;
+    }
+
+    function renderRegressionSummaryHtml(plan, records) {
+      const cfg = plan.chartConfig || {};
+      const labelA = cfg.barLabelA || 'A数値（縦軸）';
+      const labelB = cfg.barLabelB || 'B数値（横軸）';
+      const points = records
+        .filter(r =>
+          r.barA !== undefined && r.barA !== null && r.barA !== '' &&
+          r.barB !== undefined && r.barB !== null && r.barB !== ''
+        )
+        .map(r => ({
+          x: Number(r.barB),
+          y: Number(r.barA),
+          date: r.date || (r.recordedAt || '').slice(0, 10) || ''
+        }));
+
+      const reg = computeLinearRegression(points);
+      if (!reg) {
+        return `
+          <div class="regression-summary">
+            <div class="regression-formula">近似曲線・近似値：データ点が2件以上（かつ横軸Bに変化）になると自動算出されます。</div>
+          </div>
+        `;
+      }
+
+      const sign = reg.intercept >= 0 ? '+' : '-';
+      const formulaText = `近似式：${labelA} = ${roundNum(reg.slope, 3)} × (${labelB}) ${sign} ${roundNum(Math.abs(reg.intercept), 3)}（決定係数 R² = ${roundNum(reg.r2, 3)}）`;
+
+      const approxItems = points.map(pt => {
+        const approxY = roundNum(reg.predict(pt.x), 2);
+        return `<span>B=${pt.x} → <strong>近似A=${approxY}</strong>（実測A=${pt.y}）</span>`;
+      });
+
+      return `
+        <div class="regression-summary">
+          <div class="regression-formula">${escapeHtml(formulaText)}</div>
+          <div class="approx-list">
+            ${approxItems.join(' ／ ')}
+          </div>
+        </div>
+      `;
+    }
+
     function renderAnalyzeView() {
       const plans = appData.plans;
       const selectedPlan = plans.find(p => p.id === uiState.selectedPlanIdForAnalyze) || plans[0] || null;
@@ -2665,7 +2766,7 @@
       return `
         <div class="section-banner">
           <h2>4. 分析ページ（観測データ解析）</h2>
-          <p>同一日付の数値は加算表示する推移折れ線、Aを縦軸・Bを横軸とした相関図を描画します。</p>
+          <p>同一日付の数値は加算表示する推移折れ線、Aを縦軸・Bを横軸とした相関図（近似曲線・近似値付）を描画します。</p>
         </div>
 
         <div class="manuscript-card">
@@ -2707,6 +2808,7 @@
               <div class="chart-canvas-wrap">
                 <canvas id="analyze-chart-${type}"></canvas>
               </div>
+              ${type === 'bar' ? renderRegressionSummaryHtml(selectedPlan, planRecords) : ''}
             </div>
           `).join('')}
 
@@ -2714,7 +2816,7 @@
             <div class="card-header-row">
               <div>
                 <h3 class="card-title">グラフから直接・実証記録を追加</h3>
-                <div class="card-meta">登録すると上の観測グラフが即座に更新されます</div>
+                <div class="card-meta">登録すると上の観測グラフと近似曲線が即座に更新されます</div>
               </div>
               <span class="badge badge-gold">即時反映</span>
             </div>
@@ -2774,7 +2876,7 @@
     /**
      * Chart.js 描画ヘルパー
      * - line: 同一日付（date）の推移数値（lineValue）を加算して折れ線表示
-     * - bar: 縦軸（Y軸）をA数値（barA）、横軸（X軸）をB数値（barB）とした相関図（scatter）
+     * - bar: 縦軸（Y軸）をA数値（barA）、横軸（X軸）をB数値（barB）とした相関図（scatter）＋近似曲線・近似値
      * - pie: A〜D割合ドーナツグラフ
      */
     function buildChartInstance(canvasId, type, plan, records, darkTheme = true) {
@@ -2800,7 +2902,7 @@
         const sortedDates = Array.from(summedByDate.keys()).sort((a, b) => a.localeCompare(b));
         const labels = sortedDates.length ? sortedDates : ['観測1', '観測2'];
         const dataVals = sortedDates.length
-          ? sortedDates.map(d => Number(summedByDate.get(d).sum.toFixed(2)))
+          ? sortedDates.map(d => roundNum(summedByDate.get(d).sum, 2))
           : [0, 0];
         const countsPerDate = sortedDates.map(d => summedByDate.get(d).count);
 
@@ -2859,29 +2961,80 @@
             _memo: r.memo || ''
           }));
 
+        const reg = computeLinearRegression(scatterPoints);
+        const datasets = [
+          {
+            type: 'scatter',
+            label: `実測値（横:${labelB} / 縦:${labelA}）`,
+            data: scatterPoints,
+            backgroundColor: 'rgba(229, 184, 46, 0.9)',
+            borderColor: '#FFFDF7',
+            borderWidth: 1.5,
+            pointRadius: 6,
+            pointHoverRadius: 8
+          }
+        ];
+
+        if (reg && scatterPoints.length >= 2) {
+          const xs = scatterPoints.map(p => p.x);
+          const minX = Math.min(...xs);
+          const maxX = Math.max(...xs);
+          const trendLinePoints = [
+            { x: minX, y: roundNum(reg.predict(minX), 3), _isTrend: true },
+            { x: maxX, y: roundNum(reg.predict(maxX), 3), _isTrend: true }
+          ];
+          const approxMarkers = scatterPoints.map(p => ({
+            x: p.x,
+            y: roundNum(reg.predict(p.x), 2),
+            _isApproxPoint: true
+          }));
+
+          datasets.push({
+            type: 'line',
+            label: `近似曲線（R²=${roundNum(reg.r2, 2)}）`,
+            data: trendLinePoints,
+            borderColor: '#FF6B6B',
+            backgroundColor: 'rgba(255, 107, 107, 0.15)',
+            borderWidth: 2.2,
+            borderDash: [6, 4],
+            pointRadius: 0,
+            tension: 0,
+            fill: false
+          });
+
+          datasets.push({
+            type: 'scatter',
+            label: '近似値（A予測）',
+            data: approxMarkers,
+            backgroundColor: 'rgba(120, 220, 232, 0.85)',
+            borderColor: '#151E2E',
+            borderWidth: 1,
+            pointStyle: 'triangle',
+            pointRadius: 5,
+            pointHoverRadius: 7
+          });
+        }
+
         return new Chart(canvas, {
           type: 'scatter',
-          data: {
-            datasets: [{
-              label: `相関図（縦:${labelA} / 横:${labelB}）`,
-              data: scatterPoints,
-              backgroundColor: 'rgba(229, 184, 46, 0.85)',
-              borderColor: '#FFFDF7',
-              borderWidth: 1.5,
-              pointRadius: 6,
-              pointHoverRadius: 8
-            }]
-          },
+          data: { datasets },
           options: {
             responsive: true,
             maintainAspectRatio: false,
             plugins: {
-              legend: { labels: { color: textColor, font: { family: "'Noto Sans JP', sans-serif" } } },
+              legend: { labels: { color: textColor, font: { family: "'Noto Sans JP', sans-serif", size: 11 } } },
               tooltip: {
                 callbacks: {
                   label: ctx => {
                     const pt = ctx.raw || {};
-                    const base = `${labelB}（横）: ${pt.x}, ${labelA}（縦）: ${pt.y}`;
+                    if (pt._isTrend) {
+                      return `近似曲線上の点: 横B=${pt.x}, 近似A=${pt.y}`;
+                    }
+                    if (pt._isApproxPoint) {
+                      return `近似値: 横B=${pt.x} → 近似A=${pt.y}`;
+                    }
+                    const approxText = reg ? ` / 近似A=${roundNum(reg.predict(pt.x), 2)}` : '';
+                    const base = `実測: 横B=${pt.x}, 縦A=${pt.y}${approxText}`;
                     return pt._date ? `${base} (${pt._date})` : base;
                   }
                 }
@@ -3297,6 +3450,7 @@
                   <div class="chart-canvas-wrap">
                     <canvas id="treatise-chart-${type}"></canvas>
                   </div>
+                  ${type === 'bar' ? renderRegressionSummaryHtml(plan, records) : ''}
                 </div>
               `).join('')}
             </section>
