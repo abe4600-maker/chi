@@ -2723,11 +2723,19 @@
           date: r.date || (r.recordedAt || '').slice(0, 10) || ''
         }));
 
+      if (points.length < 2) {
+        return `
+          <div class="regression-summary">
+            <div class="regression-formula">近似曲線・近似値：データ点が2件以上になると算出されます（現在 ${points.length} 件）。</div>
+          </div>
+        `;
+      }
+
       const reg = computeLinearRegression(points);
       if (!reg) {
         return `
           <div class="regression-summary">
-            <div class="regression-formula">近似曲線・近似値：データ点が2件以上（かつ横軸Bに変化）になると自動算出されます。</div>
+            <div class="regression-formula">近似曲線・近似値：横軸Bの値がすべて同一のため近似直線を引けません（Bに変化をつけて記録してください）。</div>
           </div>
         `;
       }
@@ -2735,7 +2743,8 @@
       const sign = reg.intercept >= 0 ? '+' : '-';
       const formulaText = `近似式：${labelA} = ${roundNum(reg.slope, 3)} × (${labelB}) ${sign} ${roundNum(Math.abs(reg.intercept), 3)}（決定係数 R² = ${roundNum(reg.r2, 3)}）`;
 
-      const approxItems = points.map(pt => {
+      const sortedPoints = [...points].sort((a, b) => a.x - b.x);
+      const approxItems = sortedPoints.map(pt => {
         const approxY = roundNum(reg.predict(pt.x), 2);
         return `<span>B=${pt.x} → <strong>近似A=${approxY}</strong>（実測A=${pt.y}）</span>`;
       });
@@ -2967,7 +2976,7 @@
             type: 'scatter',
             label: `実測値（横:${labelB} / 縦:${labelA}）`,
             data: scatterPoints,
-            backgroundColor: 'rgba(229, 184, 46, 0.9)',
+            backgroundColor: 'rgba(229, 184, 46, 0.95)',
             borderColor: '#FFFDF7',
             borderWidth: 1.5,
             pointRadius: 6,
@@ -2976,14 +2985,16 @@
         ];
 
         if (reg && scatterPoints.length >= 2) {
-          const xs = scatterPoints.map(p => p.x);
-          const minX = Math.min(...xs);
-          const maxX = Math.max(...xs);
+          const sortedByX = [...scatterPoints].sort((a, b) => a.x - b.x);
+          const minPt = sortedByX[0];
+          const maxPt = sortedByX[sortedByX.length - 1];
+
           const trendLinePoints = [
-            { x: minX, y: roundNum(reg.predict(minX), 3), _isTrend: true },
-            { x: maxX, y: roundNum(reg.predict(maxX), 3), _isTrend: true }
+            { x: minPt.x, y: roundNum(reg.predict(minPt.x), 3), _isTrend: true },
+            { x: maxPt.x, y: roundNum(reg.predict(maxPt.x), 3), _isTrend: true }
           ];
-          const approxMarkers = scatterPoints.map(p => ({
+
+          const approxMarkers = sortedByX.map(p => ({
             x: p.x,
             y: roundNum(reg.predict(p.x), 2),
             _isApproxPoint: true
@@ -2994,8 +3005,8 @@
             label: `近似曲線（R²=${roundNum(reg.r2, 2)}）`,
             data: trendLinePoints,
             borderColor: '#FF6B6B',
-            backgroundColor: 'rgba(255, 107, 107, 0.15)',
-            borderWidth: 2.2,
+            backgroundColor: '#FF6B6B',
+            borderWidth: 2.5,
             borderDash: [6, 4],
             pointRadius: 0,
             tension: 0,
@@ -3006,12 +3017,12 @@
             type: 'scatter',
             label: '近似値（A予測）',
             data: approxMarkers,
-            backgroundColor: 'rgba(120, 220, 232, 0.85)',
+            backgroundColor: '#78DCE8',
             borderColor: '#151E2E',
-            borderWidth: 1,
+            borderWidth: 1.5,
             pointStyle: 'triangle',
-            pointRadius: 5,
-            pointHoverRadius: 7
+            pointRadius: 6,
+            pointHoverRadius: 8
           });
         }
 
