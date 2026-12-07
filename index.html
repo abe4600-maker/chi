@@ -77,7 +77,6 @@
       min-height: 100vh;
     }
 
-    /* ヘッダー（古文書・観測日誌の表題帯） */
     .codex-header {
       position: sticky;
       top: 0;
@@ -457,7 +456,7 @@
     .chart-canvas-wrap {
       position: relative;
       width: 100%;
-      height: 230px;
+      height: 245px;
     }
 
     .treatise-paper {
@@ -693,7 +692,6 @@
 </head>
 <body>
   <div class="app-shell">
-    <!-- ヘッダー -->
     <header class="codex-header">
       <div class="header-top">
         <div class="brand-block">
@@ -713,7 +711,6 @@
         </div>
       </div>
 
-      <!-- 6つのコア機能クイック切替バー -->
       <div class="stage-strip" role="tablist" aria-label="機能ステップ">
         <button type="button" class="stage-pill" data-view="observe" onclick="switchView('observe')">1. 自己登録</button>
         <button type="button" class="stage-pill" data-view="plan" onclick="switchView('plan')">2. 実証計画</button>
@@ -724,11 +721,9 @@
       </div>
     </header>
 
-    <!-- メイン領域 -->
     <main id="app-main" class="main-container"></main>
   </div>
 
-  <!-- スマホ向けボトムナビゲーション -->
   <nav class="bottom-nav" aria-label="主要ナビゲーション">
     <button type="button" class="nav-btn" data-nav="observe" onclick="switchView('observe')">
       <span class="nav-icon">✦</span>
@@ -748,12 +743,10 @@
     </button>
   </nav>
 
-  <!-- モーダル -->
   <div id="modal-backdrop" class="modal-backdrop" onclick="handleBackdropClick(event)">
     <div id="modal-panel" class="modal-panel"></div>
   </div>
 
-  <!-- トースト通知 -->
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script>
@@ -775,13 +768,13 @@
     const CHART_TYPES = {
       line: {
         id: 'line',
-        label: '推移の折れ線グラフ（日付＋数値）',
-        shortLabel: '推移折れ線'
+        label: '推移の折れ線グラフ（同一日付は加算表示）',
+        shortLabel: '推移折れ線（日別加算）'
       },
       bar: {
         id: 'bar',
-        label: '対比グラフ／棒グラフ（A数値とB数値）',
-        shortLabel: 'A/B対比'
+        label: '対比相関図（縦軸：A数値 ／ 横軸：B数値）',
+        shortLabel: 'A/B相関図'
       },
       pie: {
         id: 'pie',
@@ -910,9 +903,9 @@
             ],
             chartTypes: ['line', 'bar'],
             chartConfig: {
-              lineLabel: '翌朝の集中時間（分）',
-              barLabelA: '画面断ち実施日の集中分',
-              barLabelB: '就寝前スマホありの集中分',
+              lineLabel: '集中時間（分）',
+              barLabelA: '縦軸A：深い集中時間（分）',
+              barLabelB: '横軸B：就寝前スマホ利用分（分）',
               pieLabels: ['深い休息・読書', '静観・思考整理', 'スマホ閲覧', 'その他']
             },
             achievementStatus: '達成（実証完了）',
@@ -937,8 +930,8 @@
             chartTypes: ['line', 'bar', 'pie'],
             chartConfig: {
               lineLabel: '着手までの遅延時間（分）',
-              barLabelA: '下書き先行時の完了スコア',
-              barLabelB: '通常着手の完了スコア',
+              barLabelA: '縦軸A：タスク完了スコア',
+              barLabelB: '横軸B：着手遅延時間（分）',
               pieLabels: ['骨子作成', '検証・実装', '推敲・整形', '停滞・迷走']
             },
             achievementStatus: '検証中',
@@ -962,8 +955,8 @@
             chartTypes: ['line'],
             chartConfig: {
               lineLabel: '18時時点の疲労スコア（1-10）',
-              barLabelA: '休憩あり',
-              barLabelB: '休憩なし',
+              barLabelA: '縦軸A：回復スコア',
+              barLabelB: '横軸B：休憩時間（分）',
               pieLabels: ['休息', '業務', '移動', 'その他']
             },
             achievementStatus: '未着手',
@@ -977,12 +970,24 @@
             planId: plan1Id,
             recordedAt: `${past2}T08:00`,
             date: past2,
-            memo: '22:30にスマホを別室へ。星図のメモを読み返してから就寝。朝の立ち上がりが軽く、95分集中できた。',
-            lineValue: 95,
+            memo: '午前の集中セッション記録。22:30にスマホを別室へ置いた翌朝。',
+            lineValue: 60,
             barA: 95,
-            barB: 45,
+            barB: 10,
             pieValues: [45, 30, 10, 15],
             milestoneUpdates: { ms_1: { progress: 100, achievedDate: past2 } }
+          },
+          {
+            id: 'rec_1b',
+            planId: plan1Id,
+            recordedAt: `${past2}T14:00`,
+            date: past2,
+            memo: '同日午後の追加集中セッション記録（同一日加算の確認用）。',
+            lineValue: 35,
+            barA: 88,
+            barB: 15,
+            pieValues: [40, 35, 10, 15],
+            milestoneUpdates: {}
           },
           {
             id: 'rec_2',
@@ -991,8 +996,8 @@
             date: today,
             memo: '連続で実施。頭の中の雑念が減り、朝の重要課題を午前中に片付けられた。',
             lineValue: 110,
-            barA: 102,
-            barB: 40,
+            barA: 110,
+            barB: 5,
             pieValues: [50, 25, 5, 20],
             milestoneUpdates: { ms_2: { progress: 80, achievedDate: '' } }
           },
@@ -1004,7 +1009,7 @@
             memo: '「まず3行だけ雑に書く」と決めたことで3分で着手。完成度は後から上げられると実感。',
             lineValue: 3,
             barA: 85,
-            barB: 55,
+            barB: 3,
             pieValues: [25, 45, 20, 10],
             milestoneUpdates: { ms_3: { progress: 60, achievedDate: '' } }
           },
@@ -1015,8 +1020,8 @@
             date: today,
             memo: '複雑な仕様検討でも、まずは疑問点を箇条書きにするだけで霧が晴れた。',
             lineValue: 5,
-            barA: 90,
-            barB: 50,
+            barA: 92,
+            barB: 5,
             pieValues: [20, 50, 22, 8],
             milestoneUpdates: { ms_4: { progress: 30, achievedDate: '' } }
           }
@@ -1027,7 +1032,7 @@
             title: '夜半の画面を閉じ、暁の集中を拓く',
             genre: '生活習慣',
             hypothesis: '就寝90分前以降は画面を閉じ、紙の本か星図・静かな音に切り替えると、深い休息と朝の集中時間が伸びるのではないか。',
-            experimentSummary: '就寝90分前のデジタル断ちを複数日実施。実施日の翌朝集中時間は平均95〜110分を記録し、従来のスマホ閲覧翌日（40〜45分）を大きく上回った。',
+            experimentSummary: '就寝90分前のデジタル断ちを複数日実施。同一日の記録は合算して推移を観測し、深夜スマホ利用時間（横軸B）と集中時間（縦軸A）の関係を分析した。',
             selectedCharts: ['line', 'bar'],
             conclusion: '就寝90分前の遮断は意志力ではなく「端末を手の届かない位置に置く物理的配置」で再現性が高まる。夜の静寂が翌朝の視界を澄ませる。',
             publishStatus: '公開（発表済み）',
@@ -1276,7 +1281,6 @@
 
       appData[field][idx] = trimmed;
 
-      // 既存レコードの名称も連動更新
       if (field === 'categories') {
         appData.observations.forEach(o => { if (o.category === current) o.category = trimmed; });
         appData.plans.forEach(p => { if (p.category === current) p.category = trimmed; });
@@ -1331,7 +1335,7 @@
     }
 
     /* =========================================================================
-       データ保全（JSONエクスポート / インポート / サンプル復元）モーダル
+       データ保全モーダル
        ========================================================================= */
     function openBackupModal() {
       const totalItems = appData.observations.length + appData.plans.length + appData.records.length + appData.treatises.length;
@@ -1439,7 +1443,7 @@
     }
 
     /* =========================================================================
-       1. 自己登録（気づき・観察ログ）
+       1. 自己登録
        ========================================================================= */
     function renderObserveView() {
       const filtered = appData.observations.filter(item => {
@@ -1763,8 +1767,8 @@
         ? editingPlan.chartConfig
         : {
             lineLabel: '検証指標の推移値',
-            barLabelA: 'A群（施策あり）数値',
-            barLabelB: 'B群（比較基準）数値',
+            barLabelA: '縦軸A（Y軸）の指標名',
+            barLabelB: '横軸B（X軸）の指標名',
             pieLabels: ['要素A', '要素B', '要素C', '要素D']
           };
 
@@ -1865,15 +1869,15 @@
             <label class="checkbox-card">
               <input type="checkbox" class="plan-chart-cb" value="line" ${selectedChartTypes.includes('line') ? 'checked' : ''} onchange="toggleChartConfigFields()" />
               <div>
-                <strong>1. 推移の折れ線グラフ（日付 ＋ 数値）</strong>
-                <div class="form-hint">日ごとの変化やトレンドを観測します</div>
+                <strong>1. 推移の折れ線グラフ（日付 ＋ 数値・同一日付は加算）</strong>
+                <div class="form-hint">同じ日付の記録がある場合は数値を加算してプロットします</div>
               </div>
             </label>
             <label class="checkbox-card">
               <input type="checkbox" class="plan-chart-cb" value="bar" ${selectedChartTypes.includes('bar') ? 'checked' : ''} onchange="toggleChartConfigFields()" />
               <div>
-                <strong>2. 対比グラフ／棒グラフ（A数値 と B数値 の比較）</strong>
-                <div class="form-hint">2つの条件や対象の数値を比較します</div>
+                <strong>2. 対比相関図（縦軸：A数値 ／ 横軸：B数値）</strong>
+                <div class="form-hint">A数値を縦軸、B数値を横軸とした散布図（相関図）を描画します</div>
               </div>
             </label>
             <label class="checkbox-card">
@@ -1888,17 +1892,17 @@
           <div id="plan-chart-config-box" class="milestone-item" style="margin-bottom:14px;">
             <div class="form-label" style="color:var(--navy);">選択グラフの数値項目名（ラベル設定）</div>
             <div id="cfg-line-wrap" class="form-group" style="display:${selectedChartTypes.includes('line') ? 'block' : 'none'};">
-              <label class="form-label" for="cfg-line-label">折れ線グラフの数値名</label>
+              <label class="form-label" for="cfg-line-label">折れ線グラフの数値名（日別加算）</label>
               <input type="text" id="cfg-line-label" value="${escapeHtml(chartConfig.lineLabel)}" placeholder="例：集中時間（分）、睡眠スコア" />
             </div>
             <div id="cfg-bar-wrap" class="grid-2" style="display:${selectedChartTypes.includes('bar') ? 'grid' : 'none'};">
               <div class="form-group">
-                <label class="form-label" for="cfg-bar-a">対比 A数値の名称</label>
-                <input type="text" id="cfg-bar-a" value="${escapeHtml(chartConfig.barLabelA)}" placeholder="例：施策実施日" />
+                <label class="form-label" for="cfg-bar-a">縦軸（Y軸）：A数値の名称</label>
+                <input type="text" id="cfg-bar-a" value="${escapeHtml(chartConfig.barLabelA)}" placeholder="例：集中時間（分）" />
               </div>
               <div class="form-group">
-                <label class="form-label" for="cfg-bar-b">対比 B数値の名称</label>
-                <input type="text" id="cfg-bar-b" value="${escapeHtml(chartConfig.barLabelB)}" placeholder="例：通常日" />
+                <label class="form-label" for="cfg-bar-b">横軸（X軸）：B数値の名称</label>
+                <input type="text" id="cfg-bar-b" value="${escapeHtml(chartConfig.barLabelB)}" placeholder="例：スマホ閲覧時間（分）" />
               </div>
             </div>
             <div id="cfg-pie-wrap" style="display:${selectedChartTypes.includes('pie') ? 'block' : 'none'};">
@@ -2078,8 +2082,8 @@
 
       const chartConfig = {
         lineLabel: (document.getElementById('cfg-line-label')?.value || '推移数値').trim(),
-        barLabelA: (document.getElementById('cfg-bar-a')?.value || 'A数値').trim(),
-        barLabelB: (document.getElementById('cfg-bar-b')?.value || 'B数値').trim(),
+        barLabelA: (document.getElementById('cfg-bar-a')?.value || 'A数値（縦軸）').trim(),
+        barLabelB: (document.getElementById('cfg-bar-b')?.value || 'B数値（横軸）').trim(),
         pieLabels: [
           (document.getElementById('cfg-pie-0')?.value || '要素A').trim(),
           (document.getElementById('cfg-pie-1')?.value || '要素B').trim(),
@@ -2188,7 +2192,7 @@
     }
 
     /* =========================================================================
-       3. 実証に対する記録（実験ログ）
+       3. 実証に対する記録
        ========================================================================= */
     function getFilteredPlansForRecord() {
       return appData.plans.filter(p => {
@@ -2373,7 +2377,7 @@
           ${types.includes('line') ? `
             <div class="grid-2">
               <div class="form-group">
-                <label class="form-label" for="rec-line-date">折れ線：測定日</label>
+                <label class="form-label" for="rec-line-date">折れ線：測定日（同一日は加算）</label>
                 <input type="date" id="rec-line-date" value="${today}" />
               </div>
               <div class="form-group">
@@ -2386,12 +2390,12 @@
           ${types.includes('bar') ? `
             <div class="grid-2">
               <div class="form-group">
-                <label class="form-label" for="rec-bar-a">対比：${escapeHtml(cfg.barLabelA || 'A数値')}</label>
-                <input type="number" step="any" id="rec-bar-a" placeholder="Aの数値を入力" />
+                <label class="form-label" for="rec-bar-a">縦軸（Y軸）：${escapeHtml(cfg.barLabelA || 'A数値')}</label>
+                <input type="number" step="any" id="rec-bar-a" placeholder="縦軸Aの数値を入力" />
               </div>
               <div class="form-group">
-                <label class="form-label" for="rec-bar-b">対比：${escapeHtml(cfg.barLabelB || 'B数値')}</label>
-                <input type="number" step="any" id="rec-bar-b" placeholder="Bの数値を入力" />
+                <label class="form-label" for="rec-bar-b">横軸（X軸）：${escapeHtml(cfg.barLabelB || 'B数値')}</label>
+                <input type="number" step="any" id="rec-bar-b" placeholder="横軸Bの数値を入力" />
               </div>
             </div>
           ` : ''}
@@ -2431,10 +2435,10 @@
         parts.push(`${cfg.lineLabel || '推移'}(${r.date || ''}): ${r.lineValue}`);
       }
       if (r.barA !== undefined && r.barA !== null && r.barA !== '') {
-        parts.push(`${cfg.barLabelA || 'A'}: ${r.barA}`);
+        parts.push(`縦A[${cfg.barLabelA || 'A'}]: ${r.barA}`);
       }
       if (r.barB !== undefined && r.barB !== null && r.barB !== '') {
-        parts.push(`${cfg.barLabelB || 'B'}: ${r.barB}`);
+        parts.push(`横B[${cfg.barLabelB || 'B'}]: ${r.barB}`);
       }
       if (Array.isArray(r.pieValues) && r.pieValues.some(v => Number(v) > 0)) {
         const pieStr = r.pieValues.map((v, idx) => `${pieLabels[idx] || '要素' + (idx + 1)}=${v || 0}`).join(' / ');
@@ -2600,11 +2604,11 @@
           </div>
           <div class="grid-2">
             <div class="form-group">
-              <label class="form-label">対比 A数値</label>
+              <label class="form-label">縦軸 A数値</label>
               <input type="number" step="any" id="edit-rec-bara" value="${rec.barA ?? ''}" />
             </div>
             <div class="form-group">
-              <label class="form-label">対比 B数値</label>
+              <label class="form-label">横軸 B数値</label>
               <input type="number" step="any" id="edit-rec-barb" value="${rec.barB ?? ''}" />
             </div>
           </div>
@@ -2643,7 +2647,7 @@
     }
 
     /* =========================================================================
-       4. 分析ページ（観測データ解析＋グラフ画面からの直接記録）
+       4. 分析ページ（同一日付加算の折れ線 ＋ A縦軸/B横軸の相関図 ＋ 直接記録）
        ========================================================================= */
     function renderAnalyzeView() {
       const plans = appData.plans;
@@ -2661,7 +2665,7 @@
       return `
         <div class="section-banner">
           <h2>4. 分析ページ（観測データ解析）</h2>
-          <p>天文学の観測チャートのように数値を可視化し、グラフ上から直接記録を追加できます。</p>
+          <p>同一日付の数値は加算表示する推移折れ線、Aを縦軸・Bを横軸とした相関図を描画します。</p>
         </div>
 
         <div class="manuscript-card">
@@ -2767,6 +2771,12 @@
       showToast('記録を追加し、グラフを更新しました');
     }
 
+    /**
+     * Chart.js 描画ヘルパー
+     * - line: 同一日付（date）の推移数値（lineValue）を加算して折れ線表示
+     * - bar: 縦軸（Y軸）をA数値（barA）、横軸（X軸）をB数値（barB）とした相関図（scatter）
+     * - pie: A〜D割合ドーナツグラフ
+     */
     function buildChartInstance(canvasId, type, plan, records, darkTheme = true) {
       const canvas = document.getElementById(canvasId);
       if (!canvas || typeof Chart === 'undefined') return null;
@@ -2776,26 +2786,37 @@
       const gridColor = darkTheme ? 'rgba(212, 175, 55, 0.16)' : 'rgba(44, 34, 30, 0.12)';
 
       if (type === 'line') {
-        const sorted = [...records]
-          .filter(r => r.lineValue !== undefined && r.lineValue !== null && r.lineValue !== '')
-          .sort((a, b) => (a.date || a.recordedAt || '').localeCompare(b.date || b.recordedAt || ''));
+        const summedByDate = new Map();
+        records.forEach(r => {
+          if (r.lineValue !== undefined && r.lineValue !== null && r.lineValue !== '') {
+            const d = r.date || (r.recordedAt || '').slice(0, 10) || '日付未設定';
+            const prev = summedByDate.get(d) || { sum: 0, count: 0 };
+            prev.sum += Number(r.lineValue);
+            prev.count += 1;
+            summedByDate.set(d, prev);
+          }
+        });
 
-        const labels = sorted.length ? sorted.map(r => r.date || (r.recordedAt || '').slice(0, 10)) : ['観測1', '観測2'];
-        const dataVals = sorted.length ? sorted.map(r => Number(r.lineValue)) : [0, 0];
+        const sortedDates = Array.from(summedByDate.keys()).sort((a, b) => a.localeCompare(b));
+        const labels = sortedDates.length ? sortedDates : ['観測1', '観測2'];
+        const dataVals = sortedDates.length
+          ? sortedDates.map(d => Number(summedByDate.get(d).sum.toFixed(2)))
+          : [0, 0];
+        const countsPerDate = sortedDates.map(d => summedByDate.get(d).count);
 
         return new Chart(canvas, {
           type: 'line',
           data: {
             labels,
             datasets: [{
-              label: cfg.lineLabel || '推移数値',
+              label: `${cfg.lineLabel || '推移数値'}（同一日加算）`,
               data: dataVals,
               borderColor: '#E5B82E',
               backgroundColor: 'rgba(229, 184, 46, 0.2)',
               borderWidth: 2.5,
               pointBackgroundColor: '#FFFDF7',
               pointBorderColor: '#8B2635',
-              pointRadius: 4,
+              pointRadius: 4.5,
               tension: 0.25,
               fill: true
             }]
@@ -2804,7 +2825,15 @@
             responsive: true,
             maintainAspectRatio: false,
             plugins: {
-              legend: { labels: { color: textColor, font: { family: "'Noto Sans JP', sans-serif" } } }
+              legend: { labels: { color: textColor, font: { family: "'Noto Sans JP', sans-serif" } } },
+              tooltip: {
+                callbacks: {
+                  afterLabel: ctx => {
+                    const c = countsPerDate[ctx.dataIndex];
+                    return c ? `同日記録数: ${c}件` : '';
+                  }
+                }
+              }
             },
             scales: {
               x: { ticks: { color: textColor }, grid: { color: gridColor } },
@@ -2815,38 +2844,73 @@
       }
 
       if (type === 'bar') {
-        const barRecs = records.filter(r =>
-          (r.barA !== undefined && r.barA !== null && r.barA !== '') ||
-          (r.barB !== undefined && r.barB !== null && r.barB !== '')
-        );
-        const avgA = barRecs.length
-          ? barRecs.reduce((acc, r) => acc + Number(r.barA || 0), 0) / barRecs.length
-          : 0;
-        const avgB = barRecs.length
-          ? barRecs.reduce((acc, r) => acc + Number(r.barB || 0), 0) / barRecs.length
-          : 0;
+        const labelA = cfg.barLabelA || 'A数値（縦軸）';
+        const labelB = cfg.barLabelB || 'B数値（横軸）';
+
+        const scatterPoints = records
+          .filter(r =>
+            r.barA !== undefined && r.barA !== null && r.barA !== '' &&
+            r.barB !== undefined && r.barB !== null && r.barB !== ''
+          )
+          .map(r => ({
+            x: Number(r.barB),
+            y: Number(r.barA),
+            _date: r.date || (r.recordedAt || '').slice(0, 10) || '',
+            _memo: r.memo || ''
+          }));
 
         return new Chart(canvas, {
-          type: 'bar',
+          type: 'scatter',
           data: {
-            labels: [cfg.barLabelA || 'A数値（平均）', cfg.barLabelB || 'B数値（平均）'],
             datasets: [{
-              label: '平均比較値',
-              data: [Number(avgA.toFixed(1)), Number(avgB.toFixed(1))],
-              backgroundColor: ['#D4AF37', '#6C8EAD'],
-              borderColor: ['#B8860B', '#1B263B'],
-              borderWidth: 1.5
+              label: `相関図（縦:${labelA} / 横:${labelB}）`,
+              data: scatterPoints,
+              backgroundColor: 'rgba(229, 184, 46, 0.85)',
+              borderColor: '#FFFDF7',
+              borderWidth: 1.5,
+              pointRadius: 6,
+              pointHoverRadius: 8
             }]
           },
           options: {
             responsive: true,
             maintainAspectRatio: false,
             plugins: {
-              legend: { labels: { color: textColor } }
+              legend: { labels: { color: textColor, font: { family: "'Noto Sans JP', sans-serif" } } },
+              tooltip: {
+                callbacks: {
+                  label: ctx => {
+                    const pt = ctx.raw || {};
+                    const base = `${labelB}（横）: ${pt.x}, ${labelA}（縦）: ${pt.y}`;
+                    return pt._date ? `${base} (${pt._date})` : base;
+                  }
+                }
+              }
             },
             scales: {
-              x: { ticks: { color: textColor }, grid: { color: gridColor } },
-              y: { ticks: { color: textColor }, grid: { color: gridColor } }
+              x: {
+                type: 'linear',
+                position: 'bottom',
+                title: {
+                  display: true,
+                  text: `横軸（B）：${labelB}`,
+                  color: '#D4AF37',
+                  font: { weight: 'bold', size: 12 }
+                },
+                ticks: { color: textColor },
+                grid: { color: gridColor }
+              },
+              y: {
+                type: 'linear',
+                title: {
+                  display: true,
+                  text: `縦軸（A）：${labelA}`,
+                  color: '#D4AF37',
+                  font: { weight: 'bold', size: 12 }
+                },
+                ticks: { color: textColor },
+                grid: { color: gridColor }
+              }
             }
           }
         });
@@ -2899,7 +2963,7 @@
     }
 
     /* =========================================================================
-       5. 自己取説ページの構築（論文・マニュアル編纂）
+       5. 自己取説ページの構築
        ========================================================================= */
     function getAchievedPlans() {
       return appData.plans.filter(p => p.achievementStatus === '達成（実証完了）');
