@@ -1,0 +1,3315 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>自己取り扱い説明書ツール — 自己観測・実証・体系化手稿</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Shippori+Mincho:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg-parchment: #F4EFE6;
+      --bg-parchment-deep: #EAE0D5;
+      --bg-card: #FAF6EE;
+      --bg-card-alt: #F1EAE0;
+      --ink-primary: #2C221E;
+      --ink-secondary: #5C4E46;
+      --ink-muted: #85766B;
+      --gold: #B8860B;
+      --gold-light: #D4AF37;
+      --gold-soft: rgba(184, 134, 11, 0.12);
+      --navy: #1B263B;
+      --navy-soft: rgba(27, 38, 59, 0.08);
+      --crimson: #8B2635;
+      --crimson-soft: rgba(139, 38, 53, 0.1);
+      --sage: #3A5A40;
+      --sage-soft: rgba(58, 90, 64, 0.12);
+      --border-ink: rgba(44, 34, 30, 0.22);
+      --border-gold: rgba(184, 134, 11, 0.45);
+      --shadow-paper: 0 4px 16px rgba(44, 34, 30, 0.08), inset 0 0 28px rgba(184, 134, 11, 0.05);
+      --shadow-elevated: 0 10px 28px rgba(27, 38, 59, 0.16);
+      --font-serif: 'Shippori Mincho', 'Yu Mincho', 'Hiragino Mincho ProN', serif;
+      --font-sans: 'Noto Sans JP', -apple-system, BlinkMacSystemFont, sans-serif;
+      --nav-height: 68px;
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: rgba(184, 134, 11, 0.18);
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background-color: var(--bg-parchment);
+      background-image:
+        radial-gradient(ellipse at 15% 10%, rgba(184, 134, 11, 0.07) 0%, transparent 45%),
+        radial-gradient(ellipse at 85% 25%, rgba(27, 38, 59, 0.05) 0%, transparent 40%),
+        repeating-linear-gradient(
+          0deg,
+          rgba(44, 34, 30, 0.015) 0px,
+          rgba(44, 34, 30, 0.015) 1px,
+          transparent 1px,
+          transparent 4px
+        );
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      font-size: 15px;
+      line-height: 1.65;
+      overflow-x: hidden;
+    }
+
+    h1, h2, h3, h4, .serif {
+      font-family: var(--font-serif);
+      letter-spacing: 0.04em;
+    }
+
+    .app-shell {
+      max-width: 680px;
+      margin: 0 auto;
+      padding-bottom: calc(var(--nav-height) + 28px);
+      min-height: 100vh;
+    }
+
+    /* ヘッダー（古文書・観測日誌の表題帯） */
+    .codex-header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: linear-gradient(180deg, rgba(244, 239, 230, 0.97) 0%, rgba(234, 224, 213, 0.96) 100%);
+      backdrop-filter: blur(8px);
+      border-bottom: 2px solid var(--border-ink);
+      box-shadow: 0 2px 10px rgba(44, 34, 30, 0.06);
+      padding: 10px 14px;
+    }
+
+    .header-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .brand-block {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .astrolabe-badge {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 1.5px solid var(--gold);
+      background: radial-gradient(circle, var(--navy) 0%, #101724 100%);
+      color: var(--gold-light);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-serif);
+      font-size: 15px;
+      font-weight: 700;
+      flex-shrink: 0;
+      box-shadow: 0 0 0 2px rgba(184, 134, 11, 0.18);
+    }
+
+    .brand-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--ink-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .brand-subtitle {
+      margin: 0;
+      font-size: 11px;
+      color: var(--ink-secondary);
+      font-family: var(--font-serif);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    button, .btn {
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 600;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-ink);
+      background: var(--bg-card);
+      color: var(--ink-primary);
+      padding: 8px 12px;
+      min-height: 38px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: transform 0.08s ease, background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    button:active, .btn:active {
+      transform: scale(0.97);
+    }
+
+    .btn-sm {
+      min-height: 32px;
+      padding: 5px 9px;
+      font-size: 12px;
+    }
+
+    .btn-primary {
+      background: linear-gradient(180deg, #253552 0%, var(--navy) 100%);
+      color: #F9F5EC;
+      border-color: var(--navy);
+      box-shadow: 0 2px 6px rgba(27, 38, 59, 0.25);
+    }
+
+    .btn-gold {
+      background: linear-gradient(180deg, #C99718 0%, var(--gold) 100%);
+      color: #FFFDF7;
+      border-color: #9A6F06;
+      box-shadow: 0 2px 6px rgba(184, 134, 11, 0.25);
+    }
+
+    .btn-crimson {
+      background: var(--crimson-soft);
+      color: var(--crimson);
+      border-color: rgba(139, 38, 53, 0.4);
+    }
+
+    .stage-strip {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding: 10px 14px 4px;
+      scrollbar-width: none;
+    }
+
+    .stage-strip::-webkit-scrollbar {
+      display: none;
+    }
+
+    .stage-pill {
+      flex: 0 0 auto;
+      min-height: 34px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      font-family: var(--font-serif);
+      background: var(--bg-card);
+      border: 1px solid var(--border-ink);
+      color: var(--ink-secondary);
+      white-space: nowrap;
+    }
+
+    .stage-pill.active {
+      background: var(--navy);
+      color: var(--gold-light);
+      border-color: var(--navy);
+      box-shadow: 0 2px 6px rgba(27, 38, 59, 0.25);
+    }
+
+    .main-container {
+      padding: 14px;
+    }
+
+    .section-banner {
+      border-left: 4px solid var(--gold);
+      background: linear-gradient(90deg, rgba(184, 134, 11, 0.1) 0%, transparent 100%);
+      padding: 10px 12px;
+      margin-bottom: 14px;
+      border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    }
+
+    .section-banner h2 {
+      margin: 0 0 2px;
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--ink-primary);
+    }
+
+    .section-banner p {
+      margin: 0;
+      font-size: 12px;
+      color: var(--ink-secondary);
+    }
+
+    .manuscript-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-ink);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      margin-bottom: 14px;
+      box-shadow: var(--shadow-paper);
+      position: relative;
+    }
+
+    .manuscript-card::before {
+      content: "";
+      position: absolute;
+      inset: 4px;
+      border: 1px dashed rgba(184, 134, 11, 0.28);
+      border-radius: calc(var(--radius-md) - 3px);
+      pointer-events: none;
+    }
+
+    .card-header-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid rgba(44, 34, 30, 0.12);
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--ink-primary);
+    }
+
+    .card-meta {
+      font-size: 11px;
+      color: var(--ink-muted);
+      margin-top: 2px;
+    }
+
+    .form-group {
+      margin-bottom: 12px;
+    }
+
+    .form-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink-secondary);
+      margin-bottom: 4px;
+      font-family: var(--font-serif);
+    }
+
+    .form-hint {
+      font-size: 11px;
+      color: var(--ink-muted);
+      margin-top: 3px;
+    }
+
+    input[type="text"],
+    input[type="number"],
+    input[type="date"],
+    input[type="datetime-local"],
+    select,
+    textarea {
+      width: 100%;
+      padding: 10px 11px;
+      font-size: 14px;
+      font-family: var(--font-sans);
+      color: var(--ink-primary);
+      background: #FFFDF8;
+      border: 1px solid var(--border-ink);
+      border-radius: var(--radius-sm);
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--navy);
+      box-shadow: 0 0 0 3px rgba(27, 38, 59, 0.12);
+    }
+
+    textarea {
+      min-height: 76px;
+      resize: vertical;
+      line-height: 1.55;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    @media (max-width: 460px) {
+      .grid-2 {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .quick-add-inline {
+      display: flex;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    .quick-add-inline input {
+      padding: 7px 9px;
+      font-size: 12px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      font-family: var(--font-serif);
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+
+    .badge-navy {
+      background: var(--navy-soft);
+      color: var(--navy);
+      border-color: rgba(27, 38, 59, 0.25);
+    }
+
+    .badge-gold {
+      background: var(--gold-soft);
+      color: #7E5A04;
+      border-color: var(--border-gold);
+    }
+
+    .badge-crimson {
+      background: var(--crimson-soft);
+      color: var(--crimson);
+      border-color: rgba(139, 38, 53, 0.3);
+    }
+
+    .badge-sage {
+      background: var(--sage-soft);
+      color: var(--sage);
+      border-color: rgba(58, 90, 64, 0.3);
+    }
+
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 12px;
+      align-items: center;
+    }
+
+    .filter-chip {
+      padding: 6px 10px;
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--bg-card);
+      border: 1px solid var(--border-ink);
+      color: var(--ink-secondary);
+      min-height: 34px;
+    }
+
+    .filter-chip.active {
+      background: var(--gold-soft);
+      border-color: var(--gold);
+      color: #5C4102;
+    }
+
+    .chart-box {
+      background: linear-gradient(180deg, #151E2E 0%, #1E2B42 100%);
+      color: #F4EFE6;
+      border: 1.5px solid var(--gold);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      margin-bottom: 14px;
+      box-shadow: var(--shadow-elevated);
+    }
+
+    .chart-box-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid rgba(212, 175, 55, 0.3);
+    }
+
+    .chart-box-title {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--gold-light);
+      font-family: var(--font-serif);
+    }
+
+    .chart-canvas-wrap {
+      position: relative;
+      width: 100%;
+      height: 230px;
+    }
+
+    .treatise-paper {
+      background: #FCF9F2;
+      border: 2px solid var(--border-ink);
+      border-radius: var(--radius-md);
+      padding: 20px 16px;
+      box-shadow: var(--shadow-elevated);
+      position: relative;
+    }
+
+    .treatise-seal {
+      display: inline-block;
+      border: 2px solid var(--crimson);
+      color: var(--crimson);
+      font-family: var(--font-serif);
+      font-weight: 800;
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 4px;
+      transform: rotate(-3deg);
+      margin-bottom: 8px;
+    }
+
+    .treatise-title {
+      margin: 0 0 6px;
+      font-size: 21px;
+      font-weight: 800;
+      line-height: 1.4;
+      color: var(--ink-primary);
+      border-bottom: 1.5px double var(--border-gold);
+      padding-bottom: 10px;
+    }
+
+    .treatise-block {
+      margin-top: 16px;
+    }
+
+    .treatise-block-label {
+      font-family: var(--font-serif);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--navy);
+      background: var(--navy-soft);
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 3px;
+      margin-bottom: 6px;
+    }
+
+    .treatise-conclusion {
+      background: linear-gradient(135deg, rgba(184, 134, 11, 0.12) 0%, rgba(139, 38, 53, 0.06) 100%);
+      border-left: 4px solid var(--crimson);
+      padding: 12px 14px;
+      border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+      font-family: var(--font-serif);
+      font-size: 15px;
+      font-weight: 600;
+      line-height: 1.7;
+    }
+
+    .treatise-footer-actions {
+      margin-top: 24px;
+      padding-top: 16px;
+      border-top: 1.5px solid var(--border-ink);
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .milestone-item {
+      background: var(--bg-card-alt);
+      border: 1px solid var(--border-ink);
+      border-radius: var(--radius-sm);
+      padding: 10px;
+      margin-bottom: 8px;
+    }
+
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: var(--nav-height);
+      background: linear-gradient(180deg, #FBF8F1 0%, #EFE6D8 100%);
+      border-top: 2px solid var(--border-ink);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      z-index: 40;
+      box-shadow: 0 -3px 12px rgba(44, 34, 30, 0.1);
+    }
+
+    .nav-btn {
+      border: none;
+      border-radius: 0;
+      background: transparent;
+      flex-direction: column;
+      gap: 2px;
+      padding: 6px 4px;
+      font-size: 11px;
+      font-family: var(--font-serif);
+      color: var(--ink-secondary);
+      min-height: 100%;
+    }
+
+    .nav-btn .nav-icon {
+      font-size: 17px;
+      line-height: 1.1;
+    }
+
+    .nav-btn.active {
+      color: var(--navy);
+      font-weight: 800;
+      background: rgba(184, 134, 11, 0.14);
+      box-shadow: inset 0 3px 0 var(--gold);
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(20, 16, 14, 0.62);
+      z-index: 60;
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-panel {
+      width: 100%;
+      max-width: 680px;
+      max-height: 88vh;
+      overflow-y: auto;
+      background: var(--bg-parchment);
+      border-top: 3px solid var(--gold);
+      border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+      padding: 16px 14px 28px;
+      box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.3);
+    }
+
+    @media (min-width: 681px) {
+      .modal-backdrop {
+        align-items: center;
+        padding: 16px;
+      }
+      .modal-panel {
+        border-radius: var(--radius-lg);
+        border: 2px solid var(--gold);
+      }
+    }
+
+    .toast {
+      position: fixed;
+      bottom: calc(var(--nav-height) + 14px);
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: var(--navy);
+      color: #FFFDF7;
+      border: 1px solid var(--gold);
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      z-index: 80;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      white-space: nowrap;
+      max-width: 92vw;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 28px 16px;
+      color: var(--ink-muted);
+      font-family: var(--font-serif);
+      font-size: 13px;
+      border: 1px dashed var(--border-ink);
+      border-radius: var(--radius-md);
+      background: rgba(255, 253, 248, 0.55);
+    }
+
+    .row-actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+    }
+
+    .checkbox-card {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 8px 10px;
+      border: 1px solid var(--border-ink);
+      border-radius: var(--radius-sm);
+      background: #FFFDF8;
+      margin-bottom: 6px;
+      cursor: pointer;
+    }
+
+    .checkbox-card input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      margin-top: 2px;
+      flex-shrink: 0;
+      accent-color: var(--navy);
+    }
+
+    .inline-kv {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 14px;
+      font-size: 12px;
+      color: var(--ink-secondary);
+      margin-top: 6px;
+    }
+
+    .inline-kv span strong {
+      color: var(--ink-primary);
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- ヘッダー -->
+    <header class="codex-header">
+      <div class="header-top">
+        <div class="brand-block">
+          <div class="astrolabe-badge" aria-hidden="true">☉</div>
+          <div>
+            <h1 class="brand-title">自己取り扱い説明書</h1>
+            <p class="brand-subtitle">観測・実証・体系化手稿（Codex Sui）</p>
+          </div>
+        </div>
+        <div class="header-actions">
+          <button type="button" class="btn-sm" onclick="openMasterModal()" title="区分・ジャンル管理">
+            ⚙ 区分/軸
+          </button>
+          <button type="button" class="btn-sm" onclick="openBackupModal()" title="保存・復元">
+            💾 保全
+          </button>
+        </div>
+      </div>
+
+      <!-- 6つのコア機能クイック切替バー -->
+      <div class="stage-strip" role="tablist" aria-label="機能ステップ">
+        <button type="button" class="stage-pill" data-view="observe" onclick="switchView('observe')">1. 自己登録</button>
+        <button type="button" class="stage-pill" data-view="plan" onclick="switchView('plan')">2. 実証計画</button>
+        <button type="button" class="stage-pill" data-view="record" onclick="switchView('record')">3. 実証記録</button>
+        <button type="button" class="stage-pill" data-view="analyze" onclick="switchView('analyze')">4. 分析観測</button>
+        <button type="button" class="stage-pill" data-view="build" onclick="switchView('build')">5. 取説構築</button>
+        <button type="button" class="stage-pill" data-view="publish" onclick="switchView('publish')">6. 自己取説</button>
+      </div>
+    </header>
+
+    <!-- メイン領域 -->
+    <main id="app-main" class="main-container"></main>
+  </div>
+
+  <!-- スマホ向けボトムナビゲーション -->
+  <nav class="bottom-nav" aria-label="主要ナビゲーション">
+    <button type="button" class="nav-btn" data-nav="observe" onclick="switchView('observe')">
+      <span class="nav-icon">✦</span>
+      <span>1. 気づき</span>
+    </button>
+    <button type="button" class="nav-btn" data-nav="record" onclick="switchView('record')">
+      <span class="nav-icon">✎</span>
+      <span>2-3. 検証記録</span>
+    </button>
+    <button type="button" class="nav-btn" data-nav="analyze" onclick="switchView('analyze')">
+      <span class="nav-icon">◈</span>
+      <span>4. 分析図</span>
+    </button>
+    <button type="button" class="nav-btn" data-nav="publish" onclick="switchView('publish')">
+      <span class="nav-icon">📜</span>
+      <span>5-6. 自己取説</span>
+    </button>
+  </nav>
+
+  <!-- モーダル -->
+  <div id="modal-backdrop" class="modal-backdrop" onclick="handleBackdropClick(event)">
+    <div id="modal-panel" class="modal-panel"></div>
+  </div>
+
+  <!-- トースト通知 -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    const STORAGE_KEY = 'self_manual_app_data_v1';
+
+    const ACHIEVEMENT_STATUSES = [
+      '未着手',
+      '検証中',
+      '達成（実証完了）',
+      '棄却・見送り'
+    ];
+
+    const PUBLISH_STATUSES = [
+      '下書き',
+      '公開（発表済み）',
+      '殿堂入り'
+    ];
+
+    const CHART_TYPES = {
+      line: {
+        id: 'line',
+        label: '推移の折れ線グラフ（日付＋数値）',
+        shortLabel: '推移折れ線'
+      },
+      bar: {
+        id: 'bar',
+        label: '対比グラフ／棒グラフ（A数値とB数値）',
+        shortLabel: 'A/B対比'
+      },
+      pie: {
+        id: 'pie',
+        label: '円形割合グラフ（A・B・C・D等の内訳）',
+        shortLabel: '円形割合'
+      }
+    };
+
+    const activeCharts = {};
+
+    const uiState = {
+      view: 'observe',
+      observeFilterCategory: 'ALL',
+      observeFilterGenre: 'ALL',
+      recordFilterMode: 'ACTIVE_STARTED',
+      selectedPlanIdForRecord: null,
+      selectedPlanIdForAnalyze: null,
+      selectedPlanIdForBuild: null,
+      publishFilterGenre: 'ALL',
+      publishSortMode: 'MANUAL',
+      selectedTreatisePlanId: null
+    };
+
+    function getNowLocalDatetime() {
+      const now = new Date();
+      const offset = now.getTimezoneOffset() * 60000;
+      return new Date(now.getTime() - offset).toISOString().slice(0, 16);
+    }
+
+    function getTodayLocalDate() {
+      return getNowLocalDatetime().slice(0, 10);
+    }
+
+    function formatDatetime(dtStr) {
+      if (!dtStr) return '未設定';
+      return dtStr.replace('T', ' ');
+    }
+
+    function uid(prefix = 'id') {
+      return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => {
+        el.classList.remove('show');
+      }, 2600);
+    }
+
+    function createSampleData() {
+      const today = getTodayLocalDate();
+      const nowDt = getNowLocalDatetime();
+      const past1 = new Date(Date.now() - 4 * 86400000).toISOString().slice(0, 10);
+      const past2 = new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10);
+      const future1 = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+      const future2 = new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
+
+      const obs1Id = 'obs_sample_1';
+      const obs2Id = 'obs_sample_2';
+      const obs3Id = 'obs_sample_3';
+
+      const plan1Id = 'plan_sample_1';
+      const plan2Id = 'plan_sample_2';
+      const plan3Id = 'plan_sample_3';
+
+      return {
+        categories: ['思考の癖', '行動パターン', '体調・リズム', '対人関係'],
+        genres: ['仕事・知的生産', 'メンタル・整調', '生活習慣'],
+        observations: [
+          {
+            id: obs1Id,
+            createdAt: `${past1}T21:15`,
+            category: '行動パターン',
+            genre: '生活習慣',
+            fact: '就寝60分前にスマートフォンでSNSやニュースを閲覧した日は、入眠まで時間がかかり翌朝の集中力が低下した。',
+            emotionAndCognition: '「あと少しだけ情報を追わないと乗り遅れる」という焦燥感と、寝る前の強い刺激による覚醒。',
+            hypothesis: '就寝90分前以降は画面を閉じ、紙の本か星図・静かな音に切り替えると、深い休息と朝の集中時間が伸びるのではないか。'
+          },
+          {
+            id: obs2Id,
+            createdAt: `${past2}T10:30`,
+            category: '思考の癖',
+            genre: '仕事・知的生産',
+            fact: '大きなタスクを「完璧な設計書」から始めようとすると着手が遅れ、30分以上の先延ばしが発生した。',
+            emotionAndCognition: '「最初から誤りなく組み立てねば」という完璧主義の重圧と、着手前の小さな不安。',
+            hypothesis: '最初の15分間は「粗い下書き・仮説の箇条書き」のみを許すルールにすると、着手までの摩擦が激減するのではないか。'
+          },
+          {
+            id: obs3Id,
+            createdAt: nowDt,
+            category: '体調・リズム',
+            genre: 'メンタル・整調',
+            fact: '午後の連続会議が続いた夕方は、言葉遣いが短くなり、些細な依頼にも疲労を感じやすかった。',
+            emotionAndCognition: '判断エネルギーの枯渇による防衛反応。「少し静寂の時間が必要だ」というサイン。',
+            hypothesis: '16時以降に10分間の無音・目を閉じる休憩を挟むと、夕方の消耗度が下がるのではないか。'
+          }
+        ],
+        plans: [
+          {
+            id: plan1Id,
+            observationId: obs1Id,
+            hypothesisText: '就寝90分前以降は画面を閉じ、紙の本か星図・静かな音に切り替えると、深い休息と朝の集中時間が伸びるのではないか。',
+            genre: '生活習慣',
+            category: '行動パターン',
+            overview: '就寝90分前にアラームを設定し、スマホを別室に置いて読書または静かな観測日誌の整理を行う。',
+            goalQualitative: '夜間の思考の過熱を鎮め、翌朝90分の深い集中ブロックを安定確保する。',
+            goalQuantitative: '朝の集中時間 90分以上 / 週5日以上',
+            startDate: past1,
+            goalDate: future1,
+            milestones: [
+              { id: 'ms_1', targetDate: past2, targetValue: '3日連続実施', note: '就寝前デジタル断ちの習慣化', progress: 100, achievedDate: past2 },
+              { id: 'ms_2', targetDate: future1, targetValue: '平均集中90分', note: '朝の生産性向上を確認', progress: 80, achievedDate: '' }
+            ],
+            chartTypes: ['line', 'bar'],
+            chartConfig: {
+              lineLabel: '翌朝の集中時間（分）',
+              barLabelA: '画面断ち実施日の集中分',
+              barLabelB: '就寝前スマホありの集中分',
+              pieLabels: ['深い休息・読書', '静観・思考整理', 'スマホ閲覧', 'その他']
+            },
+            achievementStatus: '達成（実証完了）',
+            draftTitle: '夜半の画面を閉じ、暁の集中を拓く',
+            draftConclusion: '就寝90分前の遮断は意志力ではなく「端末を手の届かない位置に置く物理的配置」で再現性が高まる。夜の静寂が翌朝の視界を澄ませる。'
+          },
+          {
+            id: plan2Id,
+            observationId: obs2Id,
+            hypothesisText: '最初の15分間は「粗い下書き・仮説の箇条書き」のみを許すルールにすると、着手までの摩擦が激減するのではないか。',
+            genre: '仕事・知的生産',
+            category: '思考の癖',
+            overview: '新規企画やコード・文章に着手する際、最初の15分は体裁を問わず骨子だけを書き出す。',
+            goalQualitative: '着手抵抗を下げ、1日あたりの主要タスク完了数を増やす。',
+            goalQuantitative: '着手遅延10分以内 / 完了率80%以上',
+            startDate: past2,
+            goalDate: future2,
+            milestones: [
+              { id: 'ms_3', targetDate: today, targetValue: '5タスク適用', note: '下書きモードの定着', progress: 60, achievedDate: '' },
+              { id: 'ms_4', targetDate: future2, targetValue: '完了率80%', note: '最終評価', progress: 30, achievedDate: '' }
+            ],
+            chartTypes: ['line', 'bar', 'pie'],
+            chartConfig: {
+              lineLabel: '着手までの遅延時間（分）',
+              barLabelA: '下書き先行時の完了スコア',
+              barLabelB: '通常着手の完了スコア',
+              pieLabels: ['骨子作成', '検証・実装', '推敲・整形', '停滞・迷走']
+            },
+            achievementStatus: '検証中',
+            draftTitle: '',
+            draftConclusion: ''
+          },
+          {
+            id: plan3Id,
+            observationId: obs3Id,
+            hypothesisText: '16時以降に10分間の無音・目を閉じる休憩を挟むと、夕方の消耗度が下がるのではないか。',
+            genre: 'メンタル・整調',
+            category: '体調・リズム',
+            overview: '夕方16時前後にタイマーをセットし、視覚・聴覚の負荷を落として小休止を取る。',
+            goalQualitative: '夕方のイライラや疲労感のピークを和らげる。',
+            goalQuantitative: '夕方疲労度（10段階）4以下',
+            startDate: '',
+            goalDate: future2,
+            milestones: [
+              { id: 'ms_5', targetDate: future2, targetValue: '疲労度4以下', note: '夕方の回復度測定', progress: 0, achievedDate: '' }
+            ],
+            chartTypes: ['line'],
+            chartConfig: {
+              lineLabel: '18時時点の疲労スコア（1-10）',
+              barLabelA: '休憩あり',
+              barLabelB: '休憩なし',
+              pieLabels: ['休息', '業務', '移動', 'その他']
+            },
+            achievementStatus: '未着手',
+            draftTitle: '',
+            draftConclusion: ''
+          }
+        ],
+        records: [
+          {
+            id: 'rec_1',
+            planId: plan1Id,
+            recordedAt: `${past2}T08:00`,
+            date: past2,
+            memo: '22:30にスマホを別室へ。星図のメモを読み返してから就寝。朝の立ち上がりが軽く、95分集中できた。',
+            lineValue: 95,
+            barA: 95,
+            barB: 45,
+            pieValues: [45, 30, 10, 15],
+            milestoneUpdates: { ms_1: { progress: 100, achievedDate: past2 } }
+          },
+          {
+            id: 'rec_2',
+            planId: plan1Id,
+            recordedAt: `${today}T07:50`,
+            date: today,
+            memo: '連続で実施。頭の中の雑念が減り、朝の重要課題を午前中に片付けられた。',
+            lineValue: 110,
+            barA: 102,
+            barB: 40,
+            pieValues: [50, 25, 5, 20],
+            milestoneUpdates: { ms_2: { progress: 80, achievedDate: '' } }
+          },
+          {
+            id: 'rec_3',
+            planId: plan2Id,
+            recordedAt: `${past2}T14:20`,
+            date: past2,
+            memo: '「まず3行だけ雑に書く」と決めたことで3分で着手。完成度は後から上げられると実感。',
+            lineValue: 3,
+            barA: 85,
+            barB: 55,
+            pieValues: [25, 45, 20, 10],
+            milestoneUpdates: { ms_3: { progress: 60, achievedDate: '' } }
+          },
+          {
+            id: 'rec_4',
+            planId: plan2Id,
+            recordedAt: `${today}T10:15`,
+            date: today,
+            memo: '複雑な仕様検討でも、まずは疑問点を箇条書きにするだけで霧が晴れた。',
+            lineValue: 5,
+            barA: 90,
+            barB: 50,
+            pieValues: [20, 50, 22, 8],
+            milestoneUpdates: { ms_4: { progress: 30, achievedDate: '' } }
+          }
+        ],
+        treatises: [
+          {
+            planId: plan1Id,
+            title: '夜半の画面を閉じ、暁の集中を拓く',
+            genre: '生活習慣',
+            hypothesis: '就寝90分前以降は画面を閉じ、紙の本か星図・静かな音に切り替えると、深い休息と朝の集中時間が伸びるのではないか。',
+            experimentSummary: '就寝90分前のデジタル断ちを複数日実施。実施日の翌朝集中時間は平均95〜110分を記録し、従来のスマホ閲覧翌日（40〜45分）を大きく上回った。',
+            selectedCharts: ['line', 'bar'],
+            conclusion: '就寝90分前の遮断は意志力ではなく「端末を手の届かない位置に置く物理的配置」で再現性が高まる。夜の静寂が翌朝の視界を澄ませる。',
+            publishStatus: '公開（発表済み）',
+            visible: true,
+            order: 0,
+            updatedAt: nowDt
+          }
+        ]
+      };
+    }
+
+    function loadData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          const initial = createSampleData();
+          saveData(initial);
+          return initial;
+        }
+        const parsed = JSON.parse(raw);
+        return {
+          categories: Array.isArray(parsed.categories) ? parsed.categories : [],
+          genres: Array.isArray(parsed.genres) ? parsed.genres : [],
+          observations: Array.isArray(parsed.observations) ? parsed.observations : [],
+          plans: Array.isArray(parsed.plans) ? parsed.plans : [],
+          records: Array.isArray(parsed.records) ? parsed.records : [],
+          treatises: Array.isArray(parsed.treatises) ? parsed.treatises : []
+        };
+      } catch (err) {
+        console.error('データ読み込みエラー:', err);
+        showToast('保存データの読み込みに失敗したため初期状態を復元しました');
+        return createSampleData();
+      }
+    }
+
+    function saveData(data) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      } catch (err) {
+        console.error('データ保存エラー:', err);
+        showToast('ストレージ容量不足または保存エラーが発生しました');
+      }
+    }
+
+    let appData = loadData();
+
+    function persistAndRender() {
+      saveData(appData);
+      render();
+    }
+
+    function resetToSampleData() {
+      if (!confirm('現在のデータを上書きして、観測日誌のサンプルデータを読み込みますか？')) return;
+      appData = createSampleData();
+      uiState.selectedPlanIdForRecord = null;
+      uiState.selectedPlanIdForAnalyze = null;
+      uiState.selectedPlanIdForBuild = null;
+      uiState.selectedTreatisePlanId = null;
+      persistAndRender();
+      showToast('サンプルデータを読み込みました');
+    }
+
+    function clearAllData() {
+      if (!confirm('すべての気づき・計画・記録・自己取説を削除します。よろしいですか？（事前にJSON保全を推奨します）')) return;
+      appData = {
+        categories: [...appData.categories],
+        genres: [...appData.genres],
+        observations: [],
+        plans: [],
+        records: [],
+        treatises: []
+      };
+      persistAndRender();
+      showToast('全トランザクションデータを初期化しました');
+    }
+
+    function switchView(viewName) {
+      uiState.view = viewName;
+      if (viewName !== 'publish') {
+        uiState.selectedTreatisePlanId = null;
+      }
+      render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function updateNavHighlights() {
+      document.querySelectorAll('.stage-pill').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.view === uiState.view);
+      });
+      const navMap = {
+        observe: 'observe',
+        plan: 'record',
+        record: 'record',
+        analyze: 'analyze',
+        build: 'publish',
+        publish: 'publish'
+      };
+      const activeNav = navMap[uiState.view];
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.nav === activeNav);
+      });
+    }
+
+    function destroyAllCharts() {
+      Object.keys(activeCharts).forEach(key => {
+        if (activeCharts[key]) {
+          activeCharts[key].destroy();
+          delete activeCharts[key];
+        }
+      });
+    }
+
+    function render() {
+      destroyAllCharts();
+      updateNavHighlights();
+      const main = document.getElementById('app-main');
+
+      switch (uiState.view) {
+        case 'observe':
+          main.innerHTML = renderObserveView();
+          break;
+        case 'plan':
+          main.innerHTML = renderPlanView();
+          break;
+        case 'record':
+          main.innerHTML = renderRecordView();
+          break;
+        case 'analyze':
+          main.innerHTML = renderAnalyzeView();
+          mountAnalyzeCharts();
+          break;
+        case 'build':
+          main.innerHTML = renderBuildView();
+          break;
+        case 'publish':
+          main.innerHTML = renderPublishView();
+          mountTreatiseCharts();
+          break;
+        default:
+          main.innerHTML = renderObserveView();
+      }
+    }
+
+    /* =========================================================================
+       0. マスター管理（区分・ジャンル任意登録・編集・削除）
+       ========================================================================= */
+    function openMasterModal() {
+      const panel = document.getElementById('modal-panel');
+      panel.innerHTML = `
+        <div class="card-header-row">
+          <div>
+            <h3 class="card-title">区分・ジャンル 任意管理</h3>
+            <div class="card-meta">任意の名称で登録・編集・削除が可能です（既存データにも連動）</div>
+          </div>
+          <button type="button" class="btn-sm" onclick="closeModal()">✕ 閉じる</button>
+        </div>
+
+        <div class="manuscript-card">
+          <h4 class="card-title" style="margin-bottom:8px;">区分（観察の切り口・枠組み・${appData.categories.length}件）</h4>
+          <div style="display:flex;gap:6px;margin-bottom:10px;">
+            <input type="text" id="new-category-input" placeholder="任意の区分名を入力（例：深夜の独白、対人摩擦）" />
+            <button type="button" class="btn-primary btn-sm" onclick="addMasterItem('categories', 'new-category-input')">追加</button>
+          </div>
+          <div id="category-list">
+            ${appData.categories.length === 0 ? `
+              <div class="empty-state">区分が登録されていません。上の入力欄から自由に追加できます。</div>
+            ` : appData.categories.map((cat, idx) => `
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:7px 0;border-bottom:1px solid rgba(44,34,30,0.08);">
+                <span class="badge badge-navy">${escapeHtml(cat)}</span>
+                <div style="display:flex;gap:4px;">
+                  <button type="button" class="btn-sm" onclick="editMasterItem('categories', ${idx})">✎ 編集</button>
+                  <button type="button" class="btn-sm btn-crimson" onclick="deleteMasterItem('categories', ${idx})">🗑 削除</button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+
+        <div class="manuscript-card">
+          <h4 class="card-title" style="margin-bottom:8px;">ジャンル（生活・活動の領域・${appData.genres.length}件）</h4>
+          <div style="display:flex;gap:6px;margin-bottom:10px;">
+            <input type="text" id="new-genre-input" placeholder="任意のジャンル名を入力（例：天体観測、金銭設計）" />
+            <button type="button" class="btn-primary btn-sm" onclick="addMasterItem('genres', 'new-genre-input')">追加</button>
+          </div>
+          <div id="genre-list">
+            ${appData.genres.length === 0 ? `
+              <div class="empty-state">ジャンルが登録されていません。上の入力欄から自由に追加できます。</div>
+            ` : appData.genres.map((g, idx) => `
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:7px 0;border-bottom:1px solid rgba(44,34,30,0.08);">
+                <span class="badge badge-gold">${escapeHtml(g)}</span>
+                <div style="display:flex;gap:4px;">
+                  <button type="button" class="btn-sm" onclick="editMasterItem('genres', ${idx})">✎ 編集</button>
+                  <button type="button" class="btn-sm btn-crimson" onclick="deleteMasterItem('genres', ${idx})">🗑 削除</button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+      openModal();
+    }
+
+    function addMasterItemFromValue(field, rawValue) {
+      const val = (rawValue || '').trim();
+      if (!val) {
+        showToast('名称を入力してください');
+        return false;
+      }
+      if (appData[field].includes(val)) {
+        showToast(`「${val}」はすでに登録されています`);
+        return true;
+      }
+      appData[field].push(val);
+      saveData(appData);
+      showToast(`「${val}」を登録しました`);
+      return true;
+    }
+
+    function addMasterItem(field, inputId) {
+      const input = document.getElementById(inputId);
+      if (!input) return;
+      const ok = addMasterItemFromValue(field, input.value);
+      if (ok) {
+        input.value = '';
+        if (document.getElementById('modal-backdrop').classList.contains('open')) {
+          openMasterModal();
+        }
+        render();
+      }
+    }
+
+    function editMasterItem(field, idx) {
+      const current = appData[field][idx];
+      const label = field === 'categories' ? '区分' : 'ジャンル';
+      const nextVal = prompt(`「${label}」の新しい名称を入力してください`, current);
+      if (nextVal === null) return;
+      const trimmed = nextVal.trim();
+      if (!trimmed) {
+        showToast('空欄にはできません');
+        return;
+      }
+      if (trimmed !== current && appData[field].includes(trimmed)) {
+        showToast('同じ名称がすでに存在します');
+        return;
+      }
+
+      appData[field][idx] = trimmed;
+
+      // 既存レコードの名称も連動更新
+      if (field === 'categories') {
+        appData.observations.forEach(o => { if (o.category === current) o.category = trimmed; });
+        appData.plans.forEach(p => { if (p.category === current) p.category = trimmed; });
+        if (uiState.observeFilterCategory === current) uiState.observeFilterCategory = trimmed;
+      } else {
+        appData.observations.forEach(o => { if (o.genre === current) o.genre = trimmed; });
+        appData.plans.forEach(p => { if (p.genre === current) p.genre = trimmed; });
+        appData.treatises.forEach(t => { if (t.genre === current) t.genre = trimmed; });
+        if (uiState.observeFilterGenre === current) uiState.observeFilterGenre = trimmed;
+        if (uiState.publishFilterGenre === current) uiState.publishFilterGenre = trimmed;
+      }
+
+      saveData(appData);
+      if (document.getElementById('modal-backdrop').classList.contains('open')) {
+        openMasterModal();
+      }
+      render();
+      showToast(`「${current}」を「${trimmed}」に更新しました`);
+    }
+
+    function deleteMasterItem(field, idx) {
+      const target = appData[field][idx];
+      const label = field === 'categories' ? '区分' : 'ジャンル';
+      const usedCount = field === 'categories'
+        ? appData.observations.filter(o => o.category === target).length + appData.plans.filter(p => p.category === target).length
+        : appData.observations.filter(o => o.genre === target).length + appData.plans.filter(p => p.genre === target).length + appData.treatises.filter(t => t.genre === target).length;
+
+      const msg = usedCount > 0
+        ? `「${target}」は${usedCount}件のデータで使用中です。マスター一覧から削除しますか？（既存データの文字列は保持されます）`
+        : `${label}「${target}」を削除しますか？`;
+
+      if (!confirm(msg)) return;
+
+      appData[field].splice(idx, 1);
+
+      if (field === 'categories' && uiState.observeFilterCategory === target) {
+        uiState.observeFilterCategory = 'ALL';
+      }
+      if (field === 'genres' && uiState.observeFilterGenre === target) {
+        uiState.observeFilterGenre = 'ALL';
+      }
+      if (field === 'genres' && uiState.publishFilterGenre === target) {
+        uiState.publishFilterGenre = 'ALL';
+      }
+
+      saveData(appData);
+      if (document.getElementById('modal-backdrop').classList.contains('open')) {
+        openMasterModal();
+      }
+      render();
+      showToast(`「${target}」を削除しました`);
+    }
+
+    /* =========================================================================
+       データ保全（JSONエクスポート / インポート / サンプル復元）モーダル
+       ========================================================================= */
+    function openBackupModal() {
+      const totalItems = appData.observations.length + appData.plans.length + appData.records.length + appData.treatises.length;
+      const panel = document.getElementById('modal-panel');
+      panel.innerHTML = `
+        <div class="card-header-row">
+          <div>
+            <h3 class="card-title">データ保全・バックアップ（JSON）</h3>
+            <div class="card-meta">ストレージキー: <code>${STORAGE_KEY}</code> ／ 登録総件数: ${totalItems}件</div>
+          </div>
+          <button type="button" class="btn-sm" onclick="closeModal()">✕ 閉じる</button>
+        </div>
+
+        <div class="manuscript-card">
+          <h4 class="card-title" style="margin-bottom:6px;">1. 全データの書き出し（JSONダウンロード）</h4>
+          <p class="form-hint" style="margin-bottom:10px;">
+            プログラムの修正・差し替えや機種変更の前にJSONファイルを保存しておくと、いつでも完全に復元できます。
+          </p>
+          <button type="button" class="btn-primary" style="width:100%;" onclick="exportJsonData()">
+            ⬇ JSONバックアップファイルをダウンロード
+          </button>
+        </div>
+
+        <div class="manuscript-card">
+          <h4 class="card-title" style="margin-bottom:6px;">2. JSONファイルからの復元（インポート）</h4>
+          <p class="form-hint" style="margin-bottom:10px;">
+            保存したJSONファイルを選択して現在のデータを復元します。
+          </p>
+          <input type="file" id="import-json-file" accept=".json,application/json" onchange="importJsonData(event)" />
+        </div>
+
+        <div class="manuscript-card">
+          <h4 class="card-title" style="margin-bottom:6px;">3. サンプルデータ・初期化</h4>
+          <div class="row-actions">
+            <button type="button" class="btn-gold btn-sm" onclick="closeModal(); resetToSampleData();">✦ サンプルデータ読込</button>
+            <button type="button" class="btn-crimson btn-sm" onclick="closeModal(); clearAllData();">🗑 記録データ全消去</button>
+          </div>
+        </div>
+      `;
+      openModal();
+    }
+
+    function exportJsonData() {
+      const payload = {
+        app: 'self_manual_tool',
+        exportedAt: new Date().toISOString(),
+        data: appData
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const stamp = getNowLocalDatetime().replace(/[:T]/g, '-');
+      a.href = url;
+      a.download = `self-manual-backup-${stamp}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('JSONバックアップをダウンロードしました');
+    }
+
+    function importJsonData(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          const source = parsed.data && typeof parsed.data === 'object' ? parsed.data : parsed;
+          if (!Array.isArray(source.observations) || !Array.isArray(source.plans)) {
+            throw new Error('不正なフォーマットです');
+          }
+          if (!confirm('読み込んだJSONデータで現在のデータを上書き復元しますか？')) return;
+          appData = {
+            categories: Array.isArray(source.categories) ? source.categories : appData.categories,
+            genres: Array.isArray(source.genres) ? source.genres : appData.genres,
+            observations: source.observations,
+            plans: source.plans,
+            records: Array.isArray(source.records) ? source.records : [],
+            treatises: Array.isArray(source.treatises) ? source.treatises : []
+          };
+          saveData(appData);
+          closeModal();
+          render();
+          showToast('JSONデータを復元しました');
+        } catch (err) {
+          showToast('JSONの読み込みに失敗しました: ' + err.message);
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function openModal() {
+      document.getElementById('modal-backdrop').classList.add('open');
+    }
+
+    function closeModal() {
+      document.getElementById('modal-backdrop').classList.remove('open');
+    }
+
+    function handleBackdropClick(e) {
+      if (e.target.id === 'modal-backdrop') {
+        closeModal();
+      }
+    }
+
+    /* =========================================================================
+       1. 自己登録（気づき・観察ログ）
+       ========================================================================= */
+    function renderObserveView() {
+      const filtered = appData.observations.filter(item => {
+        const matchCat = uiState.observeFilterCategory === 'ALL' || item.category === uiState.observeFilterCategory;
+        const matchGen = uiState.observeFilterGenre === 'ALL' || item.genre === uiState.observeFilterGenre;
+        return matchCat && matchGen;
+      });
+
+      const defaultCat = appData.categories[0] || '未分類';
+      const defaultGen = appData.genres[0] || '未分類';
+
+      return `
+        <div class="section-banner">
+          <h2>1. 自己登録（気づき・観測ログ）</h2>
+          <p>日々の事実・感情や認知・仮説を刻み、実証計画へと繋げます。</p>
+        </div>
+
+        <form class="manuscript-card" onsubmit="submitObservation(event)">
+          <div class="card-header-row">
+            <h3 class="card-title">新規の気づきを登録</h3>
+            <span class="badge badge-gold">初期値：現在日時</span>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="obs-created-at">登録日時</label>
+            <input type="datetime-local" id="obs-created-at" value="${getNowLocalDatetime()}" required />
+          </div>
+
+          <div class="grid-2">
+            <div class="form-group">
+              <label class="form-label" for="obs-category">区分（任意登録・選択可）</label>
+              <select id="obs-category">
+                ${appData.categories.length
+                  ? appData.categories.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('')
+                  : `<option value="${escapeHtml(defaultCat)}">${escapeHtml(defaultCat)}</option>`
+                }
+              </select>
+              <div class="quick-add-inline">
+                <input type="text" id="inline-new-category" placeholder="新規区分を任意入力" />
+                <button type="button" class="btn-sm" onclick="inlineAddOption('categories', 'inline-new-category', 'obs-category')">+追加</button>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="obs-genre">ジャンル（任意登録・選択可）</label>
+              <select id="obs-genre">
+                ${appData.genres.length
+                  ? appData.genres.map(g => `<option value="${escapeHtml(g)}">${escapeHtml(g)}</option>`).join('')
+                  : `<option value="${escapeHtml(defaultGen)}">${escapeHtml(defaultGen)}</option>`
+                }
+              </select>
+              <div class="quick-add-inline">
+                <input type="text" id="inline-new-genre" placeholder="新規ジャンルを任意入力" />
+                <button type="button" class="btn-sm" onclick="inlineAddOption('genres', 'inline-new-genre', 'obs-genre')">+追加</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="obs-fact">事実の登録（客観的に起きた出来事）</label>
+            <textarea id="obs-fact" placeholder="例：夜22時以降に作業を続けた日は、翌朝10時まで頭がぼんやりした。" required></textarea>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="obs-emotion">感情や認知の登録（抱いた感情・自動思考）</label>
+            <textarea id="obs-emotion" placeholder="例：「まだやり残しがある」という焦りがあり、休息を後回しにしていた。"></textarea>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="obs-hypothesis">仮説の登録（検証したい仮説）</label>
+            <textarea id="obs-hypothesis" placeholder="例：22時以降は明日のタスクを箇条書きにしてPCを閉じれば、翌朝の集中力が上がるのではないか。" required></textarea>
+          </div>
+
+          <button type="submit" class="btn-primary" style="width:100%;">✦ 気づきを登録する</button>
+        </form>
+
+        <div class="manuscript-card">
+          <div class="card-header-row">
+            <h3 class="card-title">登録済みの気づき一覧（${filtered.length}件）</h3>
+            <button type="button" class="btn-sm" onclick="openMasterModal()">⚙ 区分/軸の編集・削除</button>
+          </div>
+
+          <div class="filter-bar">
+            <select style="max-width:165px;" onchange="uiState.observeFilterCategory = this.value; render();" aria-label="区分で絞り込み">
+              <option value="ALL" ${uiState.observeFilterCategory === 'ALL' ? 'selected' : ''}>区分：すべて</option>
+              ${appData.categories.map(c => `<option value="${escapeHtml(c)}" ${uiState.observeFilterCategory === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
+            </select>
+            <select style="max-width:165px;" onchange="uiState.observeFilterGenre = this.value; render();" aria-label="ジャンルで絞り込み">
+              <option value="ALL" ${uiState.observeFilterGenre === 'ALL' ? 'selected' : ''}>ジャンル：すべて</option>
+              ${appData.genres.map(g => `<option value="${escapeHtml(g)}" ${uiState.observeFilterGenre === g ? 'selected' : ''}>${escapeHtml(g)}</option>`).join('')}
+            </select>
+          </div>
+
+          ${filtered.length === 0 ? `
+            <div class="empty-state">該当する気づきはまだありません。上のフォームから登録してください。</div>
+          ` : filtered.map(obs => {
+            const linkedPlan = appData.plans.find(p => p.observationId === obs.id);
+            return `
+              <div class="milestone-item">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <div>
+                    <span class="badge badge-navy">${escapeHtml(obs.category)}</span>
+                    <span class="badge badge-gold">${escapeHtml(obs.genre)}</span>
+                    ${linkedPlan ? `<span class="badge badge-sage">計画済</span>` : ''}
+                  </div>
+                  <span style="font-size:11px;color:var(--ink-muted);">${escapeHtml(formatDatetime(obs.createdAt))}</span>
+                </div>
+
+                <div class="inline-kv">
+                  <span><strong>事実：</strong>${escapeHtml(obs.fact)}</span>
+                </div>
+                ${obs.emotionAndCognition ? `
+                  <div class="inline-kv">
+                    <span><strong>感情・認知：</strong>${escapeHtml(obs.emotionAndCognition)}</span>
+                  </div>
+                ` : ''}
+                <div class="inline-kv">
+                  <span><strong>仮説：</strong>${escapeHtml(obs.hypothesis)}</span>
+                </div>
+
+                <div class="row-actions">
+                  <button type="button" class="btn-sm btn-gold" onclick="startPlanFromObservation('${obs.id}')">
+                    📐 この仮説で実証計画を作る
+                  </button>
+                  <button type="button" class="btn-sm" onclick="openEditObservationModal('${obs.id}')">
+                    ✎ 編集
+                  </button>
+                  <button type="button" class="btn-sm btn-crimson" onclick="deleteObservation('${obs.id}')">
+                    🗑 削除
+                  </button>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    function inlineAddOption(field, inputId, selectId) {
+      const input = document.getElementById(inputId);
+      if (!input) return;
+      const val = input.value.trim();
+      if (!val) {
+        showToast('追加する名称を入力してください');
+        return;
+      }
+      addMasterItemFromValue(field, val);
+      input.value = '';
+      render();
+      setTimeout(() => {
+        const sel = document.getElementById(selectId);
+        if (sel) sel.value = val;
+      }, 0);
+    }
+
+    function submitObservation(e) {
+      e.preventDefault();
+      const createdAt = document.getElementById('obs-created-at').value || getNowLocalDatetime();
+      const category = document.getElementById('obs-category').value;
+      const genre = document.getElementById('obs-genre').value;
+      const fact = document.getElementById('obs-fact').value.trim();
+      const emotionAndCognition = document.getElementById('obs-emotion').value.trim();
+      const hypothesis = document.getElementById('obs-hypothesis').value.trim();
+
+      if (!fact || !hypothesis) {
+        showToast('事実と仮説を入力してください');
+        return;
+      }
+
+      appData.observations.unshift({
+        id: uid('obs'),
+        createdAt,
+        category,
+        genre,
+        fact,
+        emotionAndCognition,
+        hypothesis
+      });
+      persistAndRender();
+      showToast('気づきを登録しました');
+    }
+
+    function openEditObservationModal(obsId) {
+      const obs = appData.observations.find(o => o.id === obsId);
+      if (!obs) return;
+      const catOptions = appData.categories.includes(obs.category)
+        ? appData.categories
+        : [obs.category, ...appData.categories];
+      const genOptions = appData.genres.includes(obs.genre)
+        ? appData.genres
+        : [obs.genre, ...appData.genres];
+
+      const panel = document.getElementById('modal-panel');
+      panel.innerHTML = `
+        <div class="card-header-row">
+          <h3 class="card-title">気づきの編集</h3>
+          <button type="button" class="btn-sm" onclick="closeModal()">✕ 閉じる</button>
+        </div>
+        <form onsubmit="saveEditedObservation(event, '${obs.id}')">
+          <div class="form-group">
+            <label class="form-label">登録日時</label>
+            <input type="datetime-local" id="edit-obs-dt" value="${escapeHtml(obs.createdAt)}" required />
+          </div>
+          <div class="grid-2">
+            <div class="form-group">
+              <label class="form-label">区分</label>
+              <select id="edit-obs-cat">
+                ${catOptions.map(c => `<option value="${escapeHtml(c)}" ${c === obs.category ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">ジャンル</label>
+              <select id="edit-obs-gen">
+                ${genOptions.map(g => `<option value="${escapeHtml(g)}" ${g === obs.genre ? 'selected' : ''}>${escapeHtml(g)}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">事実</label>
+            <textarea id="edit-obs-fact" required>${escapeHtml(obs.fact)}</textarea>
+          </div>
+          <div class="form-group">
+            <label class="form-label">感情や認知</label>
+            <textarea id="edit-obs-emo">${escapeHtml(obs.emotionAndCognition)}</textarea>
+          </div>
+          <div class="form-group">
+            <label class="form-label">仮説</label>
+            <textarea id="edit-obs-hyp" required>${escapeHtml(obs.hypothesis)}</textarea>
+          </div>
+          <button type="submit" class="btn-primary" style="width:100%;">保存する</button>
+        </form>
+      `;
+      openModal();
+    }
+
+    function saveEditedObservation(e, obsId) {
+      e.preventDefault();
+      const idx = appData.observations.findIndex(o => o.id === obsId);
+      if (idx === -1) return;
+      appData.observations[idx] = {
+        ...appData.observations[idx],
+        createdAt: document.getElementById('edit-obs-dt').value,
+        category: document.getElementById('edit-obs-cat').value,
+        genre: document.getElementById('edit-obs-gen').value,
+        fact: document.getElementById('edit-obs-fact').value.trim(),
+        emotionAndCognition: document.getElementById('edit-obs-emo').value.trim(),
+        hypothesis: document.getElementById('edit-obs-hyp').value.trim()
+      };
+      closeModal();
+      persistAndRender();
+      showToast('気づきを更新しました');
+    }
+
+    function deleteObservation(obsId) {
+      if (!confirm('この気づきを削除しますか？')) return;
+      appData.observations = appData.observations.filter(o => o.id !== obsId);
+      persistAndRender();
+      showToast('気づきを削除しました');
+    }
+
+    function startPlanFromObservation(obsId) {
+      const existingPlan = appData.plans.find(p => p.observationId === obsId);
+      uiState._prefillObsId = obsId;
+      uiState._editingPlanId = existingPlan ? existingPlan.id : null;
+      uiState._planFormInitialized = false;
+      switchView('plan');
+    }
+
+    /* =========================================================================
+       2. 登録した仮説の実証計画の作成
+       ========================================================================= */
+    let planDraftMilestones = [];
+
+    function renderPlanView() {
+      const editingPlan = uiState._editingPlanId
+        ? appData.plans.find(p => p.id === uiState._editingPlanId)
+        : null;
+
+      if (!uiState._planFormInitialized) {
+        if (editingPlan) {
+          planDraftMilestones = (editingPlan.milestones || []).map(m => ({ ...m }));
+        } else {
+          planDraftMilestones = [
+            { id: uid('ms'), targetDate: getTodayLocalDate(), targetValue: '', note: '', progress: 0, achievedDate: '' }
+          ];
+        }
+        uiState._planFormInitialized = true;
+      }
+
+      const selectedObsId = editingPlan
+        ? editingPlan.observationId
+        : (uiState._prefillObsId || (appData.observations[0] ? appData.observations[0].id : ''));
+
+      const selectedObs = appData.observations.find(o => o.id === selectedObsId);
+
+      const defaultHypothesis = editingPlan
+        ? editingPlan.hypothesisText
+        : (selectedObs ? selectedObs.hypothesis : '');
+
+      const defaultGenre = editingPlan
+        ? editingPlan.genre
+        : (selectedObs ? selectedObs.genre : (appData.genres[0] || '未分類'));
+
+      const defaultCategory = editingPlan
+        ? editingPlan.category
+        : (selectedObs ? selectedObs.category : (appData.categories[0] || '未分類'));
+
+      const genreOptions = appData.genres.includes(defaultGenre)
+        ? appData.genres
+        : [defaultGenre, ...appData.genres];
+
+      const categoryOptions = appData.categories.includes(defaultCategory)
+        ? appData.categories
+        : [defaultCategory, ...appData.categories];
+
+      const selectedChartTypes = editingPlan
+        ? (editingPlan.chartTypes || ['line'])
+        : ['line'];
+
+      const chartConfig = editingPlan && editingPlan.chartConfig
+        ? editingPlan.chartConfig
+        : {
+            lineLabel: '検証指標の推移値',
+            barLabelA: 'A群（施策あり）数値',
+            barLabelB: 'B群（比較基準）数値',
+            pieLabels: ['要素A', '要素B', '要素C', '要素D']
+          };
+
+      const statusVal = editingPlan ? editingPlan.achievementStatus : '未着手';
+      const isAchieved = statusVal === '達成（実証完了）';
+
+      return `
+        <div class="section-banner">
+          <h2>2. 仮説の実証計画の作成</h2>
+          <p>仮説を検証するための計画・ゴール・マイルストーン・分析グラフを設定します。</p>
+        </div>
+
+        <form class="manuscript-card" onsubmit="submitPlan(event)">
+          <div class="card-header-row">
+            <h3 class="card-title">${editingPlan ? '実証計画の編集' : '新規の実証計画を作成'}</h3>
+            ${editingPlan ? `<button type="button" class="btn-sm" onclick="cancelEditPlan()">新規作成へ</button>` : ''}
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="plan-obs-select">対象とする仮説（登録済みの気づきから選択）</label>
+            <select id="plan-obs-select" onchange="onPlanObservationChange(this.value)">
+              <option value="">-- 気づきから選択（または下で直接入力） --</option>
+              ${appData.observations.map(o => `
+                <option value="${o.id}" ${o.id === selectedObsId ? 'selected' : ''}>
+                  [${escapeHtml(o.genre)} / ${escapeHtml(o.category)}] ${escapeHtml(o.hypothesis.slice(0, 42))}${o.hypothesis.length > 42 ? '…' : ''}
+                </option>
+              `).join('')}
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="plan-hypothesis-text">検証する仮説の内容</label>
+            <textarea id="plan-hypothesis-text" required placeholder="検証したい仮説を明文化してください">${escapeHtml(defaultHypothesis)}</textarea>
+          </div>
+
+          <div class="grid-2">
+            <div class="form-group">
+              <label class="form-label" for="plan-genre">ジャンル</label>
+              <select id="plan-genre">
+                ${genreOptions.map(g => `<option value="${escapeHtml(g)}" ${g === defaultGenre ? 'selected' : ''}>${escapeHtml(g)}</option>`).join('')}
+              </select>
+              <div class="quick-add-inline">
+                <input type="text" id="plan-inline-genre" placeholder="任意ジャンル追加" />
+                <button type="button" class="btn-sm" onclick="inlineAddOption('genres', 'plan-inline-genre', 'plan-genre')">+追加</button>
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="plan-category">区分</label>
+              <select id="plan-category">
+                ${categoryOptions.map(c => `<option value="${escapeHtml(c)}" ${c === defaultCategory ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
+              </select>
+              <div class="quick-add-inline">
+                <input type="text" id="plan-inline-category" placeholder="任意区分追加" />
+                <button type="button" class="btn-sm" onclick="inlineAddOption('categories', 'plan-inline-category', 'plan-category')">+追加</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="plan-overview">実施計画の概要</label>
+            <textarea id="plan-overview" required placeholder="いつ・どのように実験・試行を行うかの手順">${escapeHtml(editingPlan ? editingPlan.overview : '')}</textarea>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="plan-goal-qual">ゴール設定（内容）</label>
+            <input type="text" id="plan-goal-qual" value="${escapeHtml(editingPlan ? editingPlan.goalQualitative : '')}" placeholder="例：夕方の集中力が途切れず、夜に穏やかに眠れる状態" required />
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="plan-goal-quant">ゴール設定（数値設定）</label>
+            <input type="text" id="plan-goal-quant" value="${escapeHtml(editingPlan ? editingPlan.goalQuantitative : '')}" placeholder="例：集中時間 90分以上／日、達成率 80%以上" required />
+          </div>
+
+          <div class="grid-2">
+            <div class="form-group">
+              <label class="form-label" for="plan-start-date">開始日</label>
+              <input type="date" id="plan-start-date" value="${escapeHtml(editingPlan ? editingPlan.startDate : '')}" />
+              <div class="form-hint">※空欄の場合は「開始日未登録」として扱われます</div>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="plan-goal-date">ゴール日（達成予定日）</label>
+              <input type="date" id="plan-goal-date" value="${escapeHtml(editingPlan ? editingPlan.goalDate : getTodayLocalDate())}" required />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+              <label class="form-label" style="margin:0;">マイルストーン（複数登録可）</label>
+              <button type="button" class="btn-sm" onclick="addMilestoneDraft()">＋ マイルストーン追加</button>
+            </div>
+            <div id="plan-milestones-container">
+              ${renderMilestoneDraftsHtml()}
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">分析方法（グラフ形式・複数選択可）</label>
+            <label class="checkbox-card">
+              <input type="checkbox" class="plan-chart-cb" value="line" ${selectedChartTypes.includes('line') ? 'checked' : ''} onchange="toggleChartConfigFields()" />
+              <div>
+                <strong>1. 推移の折れ線グラフ（日付 ＋ 数値）</strong>
+                <div class="form-hint">日ごとの変化やトレンドを観測します</div>
+              </div>
+            </label>
+            <label class="checkbox-card">
+              <input type="checkbox" class="plan-chart-cb" value="bar" ${selectedChartTypes.includes('bar') ? 'checked' : ''} onchange="toggleChartConfigFields()" />
+              <div>
+                <strong>2. 対比グラフ／棒グラフ（A数値 と B数値 の比較）</strong>
+                <div class="form-hint">2つの条件や対象の数値を比較します</div>
+              </div>
+            </label>
+            <label class="checkbox-card">
+              <input type="checkbox" class="plan-chart-cb" value="pie" ${selectedChartTypes.includes('pie') ? 'checked' : ''} onchange="toggleChartConfigFields()" />
+              <div>
+                <strong>3. 円形割合グラフ（A・B・C・Dなどの比率・内訳）</strong>
+                <div class="form-hint">時間配分や構成比を円グラフで可視化します</div>
+              </div>
+            </label>
+          </div>
+
+          <div id="plan-chart-config-box" class="milestone-item" style="margin-bottom:14px;">
+            <div class="form-label" style="color:var(--navy);">選択グラフの数値項目名（ラベル設定）</div>
+            <div id="cfg-line-wrap" class="form-group" style="display:${selectedChartTypes.includes('line') ? 'block' : 'none'};">
+              <label class="form-label" for="cfg-line-label">折れ線グラフの数値名</label>
+              <input type="text" id="cfg-line-label" value="${escapeHtml(chartConfig.lineLabel)}" placeholder="例：集中時間（分）、睡眠スコア" />
+            </div>
+            <div id="cfg-bar-wrap" class="grid-2" style="display:${selectedChartTypes.includes('bar') ? 'grid' : 'none'};">
+              <div class="form-group">
+                <label class="form-label" for="cfg-bar-a">対比 A数値の名称</label>
+                <input type="text" id="cfg-bar-a" value="${escapeHtml(chartConfig.barLabelA)}" placeholder="例：施策実施日" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="cfg-bar-b">対比 B数値の名称</label>
+                <input type="text" id="cfg-bar-b" value="${escapeHtml(chartConfig.barLabelB)}" placeholder="例：通常日" />
+              </div>
+            </div>
+            <div id="cfg-pie-wrap" style="display:${selectedChartTypes.includes('pie') ? 'block' : 'none'};">
+              <label class="form-label">円形割合グラフの要素名（A・B・C・D）</label>
+              <div class="grid-2">
+                <input type="text" id="cfg-pie-0" value="${escapeHtml((chartConfig.pieLabels && chartConfig.pieLabels[0]) || '要素A')}" placeholder="要素A" />
+                <input type="text" id="cfg-pie-1" value="${escapeHtml((chartConfig.pieLabels && chartConfig.pieLabels[1]) || '要素B')}" placeholder="要素B" />
+                <input type="text" id="cfg-pie-2" value="${escapeHtml((chartConfig.pieLabels && chartConfig.pieLabels[2]) || '要素C')}" placeholder="要素C" />
+                <input type="text" id="cfg-pie-3" value="${escapeHtml((chartConfig.pieLabels && chartConfig.pieLabels[3]) || '要素D')}" placeholder="要素D" />
+              </div>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="plan-achievement-status">達成区分</label>
+            <select id="plan-achievement-status" onchange="toggleAchievementFields(this.value)">
+              ${ACHIEVEMENT_STATUSES.map(st => `<option value="${escapeHtml(st)}" ${st === statusVal ? 'selected' : ''}>${escapeHtml(st)}</option>`).join('')}
+            </select>
+          </div>
+
+          <div id="achievement-extra-box" class="manuscript-card" style="background:#FFFDF6;border-color:var(--gold);display:${isAchieved ? 'block' : 'none'};">
+            <div class="badge badge-crimson" style="margin-bottom:8px;">実証達成・自己取説化入力</div>
+            <div class="form-group">
+              <label class="form-label" for="plan-draft-title">自己取説のタイトル</label>
+              <input type="text" id="plan-draft-title" value="${escapeHtml(editingPlan ? editingPlan.draftTitle : '')}" placeholder="例：夜9時以降の思考整理ルール" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="plan-draft-conclusion">結論（得られた教訓・自己取説ルール）</label>
+              <textarea id="plan-draft-conclusion" placeholder="実証から得られた確かな結論や行動指針を記述してください">${escapeHtml(editingPlan ? editingPlan.draftConclusion : '')}</textarea>
+            </div>
+          </div>
+
+          <button type="submit" class="btn-primary" style="width:100%;">
+            ✦ ${editingPlan ? '実証計画を更新する' : '実証計画を保存する'}
+          </button>
+        </form>
+
+        <div class="manuscript-card">
+          <h3 class="card-title" style="margin-bottom:10px;">登録済みの実証計画一覧（${appData.plans.length}件）</h3>
+          ${appData.plans.length === 0 ? `
+            <div class="empty-state">まだ実証計画はありません。</div>
+          ` : appData.plans.map(p => `
+            <div class="milestone-item">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+                <div>
+                  <span class="badge badge-gold">${escapeHtml(p.genre)}</span>
+                  <span class="badge ${p.achievementStatus === '達成（実証完了）' ? 'badge-sage' : 'badge-navy'}">${escapeHtml(p.achievementStatus)}</span>
+                </div>
+                <span style="font-size:11px;color:var(--ink-muted);">
+                  開始: ${p.startDate ? escapeHtml(p.startDate) : '未登録'} ／ 目標: ${escapeHtml(p.goalDate)}
+                </span>
+              </div>
+              <div style="font-weight:700;margin-top:6px;">仮説：${escapeHtml(p.hypothesisText)}</div>
+              <div class="inline-kv">
+                <span><strong>ゴール：</strong>${escapeHtml(p.goalQualitative)}（${escapeHtml(p.goalQuantitative)}）</span>
+              </div>
+              <div class="inline-kv">
+                <span><strong>グラフ：</strong>${(p.chartTypes || []).map(t => CHART_TYPES[t] ? CHART_TYPES[t].shortLabel : t).join('、')}</span>
+                <span><strong>マイルストーン：</strong>${(p.milestones || []).length}件</span>
+              </div>
+              <div class="row-actions">
+                <button type="button" class="btn-sm" onclick="editPlan('${p.id}')">✎ 編集</button>
+                <button type="button" class="btn-sm btn-crimson" onclick="deletePlan('${p.id}')">🗑 削除</button>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function renderMilestoneDraftsHtml() {
+      return planDraftMilestones.map((ms, i) => `
+        <div class="milestone-item">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <strong style="font-size:12px;color:var(--navy);">マイルストーン #${i + 1}</strong>
+            ${planDraftMilestones.length > 1 ? `
+              <button type="button" class="btn-sm btn-crimson" onclick="removeMilestoneDraft(${i})">削除</button>
+            ` : ''}
+          </div>
+          <div class="grid-2">
+            <div class="form-group">
+              <label class="form-label">達成目標日</label>
+              <input type="date" value="${escapeHtml(ms.targetDate || '')}" onchange="planDraftMilestones[${i}].targetDate = this.value" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">達成基準数値</label>
+              <input type="text" value="${escapeHtml(ms.targetValue || '')}" placeholder="例：集中80分、3回達成" onchange="planDraftMilestones[${i}].targetValue = this.value" />
+            </div>
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label">メモ</label>
+            <input type="text" value="${escapeHtml(ms.note || '')}" placeholder="中間チェックのポイント" onchange="planDraftMilestones[${i}].note = this.value" />
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function syncMilestoneInputsFromDom() {
+      const container = document.getElementById('plan-milestones-container');
+      if (!container) return;
+      const cards = container.querySelectorAll('.milestone-item');
+      cards.forEach((card, idx) => {
+        if (!planDraftMilestones[idx]) return;
+        const inputs = card.querySelectorAll('input');
+        if (inputs[0]) planDraftMilestones[idx].targetDate = inputs[0].value;
+        if (inputs[1]) planDraftMilestones[idx].targetValue = inputs[1].value;
+        if (inputs[2]) planDraftMilestones[idx].note = inputs[2].value;
+      });
+    }
+
+    function addMilestoneDraft() {
+      syncMilestoneInputsFromDom();
+      planDraftMilestones.push({
+        id: uid('ms'),
+        targetDate: getTodayLocalDate(),
+        targetValue: '',
+        note: '',
+        progress: 0,
+        achievedDate: ''
+      });
+      document.getElementById('plan-milestones-container').innerHTML = renderMilestoneDraftsHtml();
+    }
+
+    function removeMilestoneDraft(idx) {
+      syncMilestoneInputsFromDom();
+      planDraftMilestones.splice(idx, 1);
+      document.getElementById('plan-milestones-container').innerHTML = renderMilestoneDraftsHtml();
+    }
+
+    function onPlanObservationChange(obsId) {
+      const obs = appData.observations.find(o => o.id === obsId);
+      if (!obs) return;
+      const hypEl = document.getElementById('plan-hypothesis-text');
+      const genEl = document.getElementById('plan-genre');
+      const catEl = document.getElementById('plan-category');
+      if (hypEl && !hypEl.value.trim()) hypEl.value = obs.hypothesis;
+      if (genEl && appData.genres.includes(obs.genre)) genEl.value = obs.genre;
+      if (catEl && appData.categories.includes(obs.category)) catEl.value = obs.category;
+    }
+
+    function toggleChartConfigFields() {
+      const selected = Array.from(document.querySelectorAll('.plan-chart-cb:checked')).map(cb => cb.value);
+      document.getElementById('cfg-line-wrap').style.display = selected.includes('line') ? 'block' : 'none';
+      document.getElementById('cfg-bar-wrap').style.display = selected.includes('bar') ? 'grid' : 'none';
+      document.getElementById('cfg-pie-wrap').style.display = selected.includes('pie') ? 'block' : 'none';
+    }
+
+    function toggleAchievementFields(statusVal) {
+      const box = document.getElementById('achievement-extra-box');
+      if (box) {
+        box.style.display = statusVal === '達成（実証完了）' ? 'block' : 'none';
+      }
+    }
+
+    function submitPlan(e) {
+      e.preventDefault();
+      syncMilestoneInputsFromDom();
+
+      const chartTypes = Array.from(document.querySelectorAll('.plan-chart-cb:checked')).map(cb => cb.value);
+      if (chartTypes.length === 0) {
+        showToast('分析方法（グラフ）を最低1つ選択してください');
+        return;
+      }
+
+      const observationId = document.getElementById('plan-obs-select').value;
+      const hypothesisText = document.getElementById('plan-hypothesis-text').value.trim();
+      const genre = document.getElementById('plan-genre').value;
+      const category = document.getElementById('plan-category').value;
+      const overview = document.getElementById('plan-overview').value.trim();
+      const goalQualitative = document.getElementById('plan-goal-qual').value.trim();
+      const goalQuantitative = document.getElementById('plan-goal-quant').value.trim();
+      const startDate = document.getElementById('plan-start-date').value;
+      const goalDate = document.getElementById('plan-goal-date').value;
+      const achievementStatus = document.getElementById('plan-achievement-status').value;
+      const draftTitle = (document.getElementById('plan-draft-title')?.value || '').trim();
+      const draftConclusion = (document.getElementById('plan-draft-conclusion')?.value || '').trim();
+
+      const chartConfig = {
+        lineLabel: (document.getElementById('cfg-line-label')?.value || '推移数値').trim(),
+        barLabelA: (document.getElementById('cfg-bar-a')?.value || 'A数値').trim(),
+        barLabelB: (document.getElementById('cfg-bar-b')?.value || 'B数値').trim(),
+        pieLabels: [
+          (document.getElementById('cfg-pie-0')?.value || '要素A').trim(),
+          (document.getElementById('cfg-pie-1')?.value || '要素B').trim(),
+          (document.getElementById('cfg-pie-2')?.value || '要素C').trim(),
+          (document.getElementById('cfg-pie-3')?.value || '要素D').trim()
+        ]
+      };
+
+      const editingPlan = uiState._editingPlanId
+        ? appData.plans.find(p => p.id === uiState._editingPlanId)
+        : null;
+
+      const planId = editingPlan ? editingPlan.id : uid('plan');
+      const finalTitle = draftTitle || `${genre}の実証ルール（${goalQuantitative || hypothesisText.slice(0, 14)}）`;
+      const finalConclusion = draftConclusion || `${hypothesisText} — 検証完了により確立。`;
+
+      const planObj = {
+        id: planId,
+        observationId,
+        hypothesisText,
+        genre,
+        category,
+        overview,
+        goalQualitative,
+        goalQuantitative,
+        startDate,
+        goalDate,
+        milestones: planDraftMilestones.map(m => ({ ...m })),
+        chartTypes,
+        chartConfig,
+        achievementStatus,
+        draftTitle: finalTitle,
+        draftConclusion: finalConclusion
+      };
+
+      if (editingPlan) {
+        const idx = appData.plans.findIndex(p => p.id === planId);
+        appData.plans[idx] = planObj;
+      } else {
+        appData.plans.unshift(planObj);
+      }
+
+      if (achievementStatus === '達成（実証完了）') {
+        const existingTreatiseIdx = appData.treatises.findIndex(t => t.planId === planId);
+        const planRecords = appData.records.filter(r => r.planId === planId);
+        const autoSummary = planRecords.length
+          ? planRecords.map(r => `[${r.date}] ${r.memo}`).join(' / ')
+          : overview;
+
+        if (existingTreatiseIdx >= 0) {
+          appData.treatises[existingTreatiseIdx] = {
+            ...appData.treatises[existingTreatiseIdx],
+            title: finalTitle,
+            genre,
+            hypothesis: hypothesisText,
+            conclusion: finalConclusion,
+            updatedAt: getNowLocalDatetime()
+          };
+        } else {
+          appData.treatises.push({
+            planId,
+            title: finalTitle,
+            genre,
+            hypothesis: hypothesisText,
+            experimentSummary: autoSummary,
+            selectedCharts: [...chartTypes],
+            conclusion: finalConclusion,
+            publishStatus: '下書き',
+            visible: true,
+            order: appData.treatises.length,
+            updatedAt: getNowLocalDatetime()
+          });
+        }
+      }
+
+      uiState._editingPlanId = null;
+      uiState._prefillObsId = null;
+      uiState._planFormInitialized = false;
+      persistAndRender();
+      showToast(editingPlan ? '実証計画を更新しました' : '実証計画を保存しました');
+    }
+
+    function editPlan(planId) {
+      uiState._editingPlanId = planId;
+      uiState._planFormInitialized = false;
+      uiState.view = 'plan';
+      render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function cancelEditPlan() {
+      uiState._editingPlanId = null;
+      uiState._prefillObsId = null;
+      uiState._planFormInitialized = false;
+      render();
+    }
+
+    function deletePlan(planId) {
+      if (!confirm('この実証計画と関連する記録・自己取説を削除しますか？')) return;
+      appData.plans = appData.plans.filter(p => p.id !== planId);
+      appData.records = appData.records.filter(r => r.planId !== planId);
+      appData.treatises = appData.treatises.filter(t => t.planId !== planId);
+      if (uiState._editingPlanId === planId) uiState._editingPlanId = null;
+      persistAndRender();
+      showToast('実証計画を削除しました');
+    }
+
+    /* =========================================================================
+       3. 実証に対する記録（実験ログ）
+       ========================================================================= */
+    function getFilteredPlansForRecord() {
+      return appData.plans.filter(p => {
+        const hasStart = Boolean(p.startDate && p.startDate.trim() !== '');
+        const isCompleted = p.achievementStatus === '達成（実証完了）';
+
+        if (uiState.recordFilterMode === 'ACTIVE_STARTED') {
+          return hasStart && !isCompleted;
+        }
+        if (uiState.recordFilterMode === 'NO_START_DATE') {
+          return !hasStart;
+        }
+        return true;
+      });
+    }
+
+    function renderRecordView() {
+      const candidatePlans = getFilteredPlansForRecord();
+
+      let currentPlan = candidatePlans.find(p => p.id === uiState.selectedPlanIdForRecord)
+        || candidatePlans[0]
+        || appData.plans.find(p => p.id === uiState.selectedPlanIdForRecord)
+        || null;
+
+      if (currentPlan) {
+        uiState.selectedPlanIdForRecord = currentPlan.id;
+      }
+
+      const planRecords = currentPlan
+        ? appData.records.filter(r => r.planId === currentPlan.id).sort((a, b) => (b.recordedAt || '').localeCompare(a.recordedAt || ''))
+        : [];
+
+      const isCurrentAchieved = currentPlan && currentPlan.achievementStatus === '達成（実証完了）';
+
+      return `
+        <div class="section-banner">
+          <h2>3. 実証に対する記録（実験ログ）</h2>
+          <p>進行中の仮説に対する実験・発見・数値を記録し、マイルストーンを更新します。</p>
+        </div>
+
+        <div class="manuscript-card">
+          <div class="card-header-row">
+            <h3 class="card-title">対象仮説の絞り込み</h3>
+            <span class="badge badge-navy">${candidatePlans.length}件該当</span>
+          </div>
+
+          <div class="filter-bar">
+            <button type="button" class="filter-chip ${uiState.recordFilterMode === 'ACTIVE_STARTED' ? 'active' : ''}" onclick="setRecordFilter('ACTIVE_STARTED')">
+              開始日あり・未達成（初期値）
+            </button>
+            <button type="button" class="filter-chip ${uiState.recordFilterMode === 'NO_START_DATE' ? 'active' : ''}" onclick="setRecordFilter('NO_START_DATE')">
+              開始日未登録
+            </button>
+            <button type="button" class="filter-chip ${uiState.recordFilterMode === 'ALL' ? 'active' : ''}" onclick="setRecordFilter('ALL')">
+              すべて表示
+            </button>
+          </div>
+
+          ${candidatePlans.length === 0 ? `
+            <div class="empty-state">
+              現在の絞り込み条件に一致する仮説はありません。<br/>上のボタンから「開始日未登録」や「すべて表示」に切り替えるか、「2. 実証計画」で開始日を設定してください。
+            </div>
+          ` : `
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="form-label" for="record-plan-select">記録する仮説を選択</label>
+              <select id="record-plan-select" onchange="uiState.selectedPlanIdForRecord = this.value; render();">
+                ${candidatePlans.map(p => `
+                  <option value="${p.id}" ${currentPlan && p.id === currentPlan.id ? 'selected' : ''}>
+                    [${escapeHtml(p.genre)}] ${escapeHtml(p.hypothesisText)}（${escapeHtml(p.achievementStatus)}）
+                  </option>
+                `).join('')}
+              </select>
+            </div>
+          `}
+        </div>
+
+        ${currentPlan ? `
+          <div class="manuscript-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span class="badge badge-gold">${escapeHtml(currentPlan.genre)}</span>
+              <span class="badge ${isCurrentAchieved ? 'badge-sage' : 'badge-navy'}">${escapeHtml(currentPlan.achievementStatus)}</span>
+            </div>
+            <h3 class="card-title" style="margin-top:8px;">${escapeHtml(currentPlan.hypothesisText)}</h3>
+            <div class="inline-kv">
+              <span><strong>開始日：</strong>${currentPlan.startDate ? escapeHtml(currentPlan.startDate) : '未登録'}</span>
+              <span><strong>目標日：</strong>${escapeHtml(currentPlan.goalDate)}</span>
+              <span><strong>ゴール：</strong>${escapeHtml(currentPlan.goalQuantitative)}</span>
+            </div>
+
+            <div class="form-group" style="margin-top:12px;margin-bottom:0;">
+              <label class="form-label" for="record-achievement-select">達成区分の更新</label>
+              <select id="record-achievement-select" onchange="onRecordAchievementChange('${currentPlan.id}', this.value)">
+                ${ACHIEVEMENT_STATUSES.map(st => `
+                  <option value="${escapeHtml(st)}" ${st === currentPlan.achievementStatus ? 'selected' : ''}>${escapeHtml(st)}</option>
+                `).join('')}
+              </select>
+            </div>
+
+            ${isCurrentAchieved ? `
+              <div class="milestone-item" style="margin-top:12px;background:#FFFDF6;border-color:var(--gold);">
+                <div class="badge badge-crimson" style="margin-bottom:8px;">達成済み：自己取説タイトル＆結論の登録</div>
+                <div class="form-group">
+                  <label class="form-label" for="rec-achieved-title">自己取説のタイトル</label>
+                  <input type="text" id="rec-achieved-title" value="${escapeHtml(currentPlan.draftTitle || '')}" placeholder="例：朝の集中時間を守る就寝前ルール" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="rec-achieved-conclusion">結論（得られた教訓・自己取説ルール）</label>
+                  <textarea id="rec-achieved-conclusion" placeholder="実証から得られた結論を入力">${escapeHtml(currentPlan.draftConclusion || '')}</textarea>
+                </div>
+                <button type="button" class="btn-gold btn-sm" onclick="saveAchievedConclusion('${currentPlan.id}')">
+                  ✓ タイトルと結論を保存（5. 取説構築へ反映）
+                </button>
+              </div>
+            ` : ''}
+          </div>
+
+          <form class="manuscript-card" onsubmit="submitExperimentRecord(event, '${currentPlan.id}')">
+            <div class="card-header-row">
+              <h3 class="card-title">新しい実証記録を登録</h3>
+              <span class="badge badge-gold">初期値：現在日時</span>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="rec-dt">記録日時</label>
+              <input type="datetime-local" id="rec-dt" value="${getNowLocalDatetime()}" required />
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="rec-memo">実験内容・発見のメモ</label>
+              <textarea id="rec-memo" required placeholder="試したこと、変化、気づき、違和感などを記録してください"></textarea>
+            </div>
+
+            ${renderDynamicMetricInputs(currentPlan)}
+
+            ${(currentPlan.milestones && currentPlan.milestones.length > 0) ? `
+              <div class="form-group">
+                <label class="form-label">マイルストーンの進捗・達成日登録</label>
+                ${currentPlan.milestones.map((ms, idx) => `
+                  <div class="milestone-item">
+                    <div style="font-size:12px;font-weight:700;margin-bottom:6px;">
+                      #${idx + 1} 目標日: ${escapeHtml(ms.targetDate || '未定')} ／ 基準: ${escapeHtml(ms.targetValue || '-')}
+                      ${ms.note ? `（${escapeHtml(ms.note)}）` : ''}
+                    </div>
+                    <div class="grid-2">
+                      <div class="form-group" style="margin-bottom:0;">
+                        <label class="form-label">現在の進捗率（%）</label>
+                        <input type="number" min="0" max="100" class="ms-progress-input" data-ms-id="${ms.id}" value="${Number(ms.progress || 0)}" />
+                      </div>
+                      <div class="form-group" style="margin-bottom:0;">
+                        <label class="form-label">達成日（達成した場合）</label>
+                        <input type="date" class="ms-achieved-input" data-ms-id="${ms.id}" value="${escapeHtml(ms.achievedDate || '')}" />
+                      </div>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            ` : ''}
+
+            <button type="submit" class="btn-primary" style="width:100%;">✦ 実証記録を保存する</button>
+          </form>
+
+          <div class="manuscript-card">
+            <h3 class="card-title" style="margin-bottom:10px;">この仮説の実証記録ログ（${planRecords.length}件）</h3>
+            ${planRecords.length === 0 ? `
+              <div class="empty-state">まだ実証記録はありません。上のフォームから最初の観測を記録してください。</div>
+            ` : planRecords.map(r => renderRecordItemHtml(currentPlan, r)).join('')}
+          </div>
+        ` : ''}
+      `;
+    }
+
+    function renderDynamicMetricInputs(plan) {
+      const types = plan.chartTypes || ['line'];
+      const cfg = plan.chartConfig || {};
+      const pieLabels = cfg.pieLabels || ['要素A', '要素B', '要素C', '要素D'];
+      const today = getTodayLocalDate();
+
+      return `
+        <div class="milestone-item" style="background:#F5EFE4;border-color:var(--border-gold);margin-bottom:12px;">
+          <div class="form-label" style="color:var(--navy);">分析グラフ用データの入力（計画設定に連動）</div>
+
+          ${types.includes('line') ? `
+            <div class="grid-2">
+              <div class="form-group">
+                <label class="form-label" for="rec-line-date">折れ線：測定日</label>
+                <input type="date" id="rec-line-date" value="${today}" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="rec-line-val">折れ線：${escapeHtml(cfg.lineLabel || '数値')}</label>
+                <input type="number" step="any" id="rec-line-val" placeholder="数値を入力" />
+              </div>
+            </div>
+          ` : ''}
+
+          ${types.includes('bar') ? `
+            <div class="grid-2">
+              <div class="form-group">
+                <label class="form-label" for="rec-bar-a">対比：${escapeHtml(cfg.barLabelA || 'A数値')}</label>
+                <input type="number" step="any" id="rec-bar-a" placeholder="Aの数値を入力" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="rec-bar-b">対比：${escapeHtml(cfg.barLabelB || 'B数値')}</label>
+                <input type="number" step="any" id="rec-bar-b" placeholder="Bの数値を入力" />
+              </div>
+            </div>
+          ` : ''}
+
+          ${types.includes('pie') ? `
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="form-label">円形割合グラフの数値（A・B・C・D）</label>
+              <div class="grid-2">
+                <div>
+                  <label class="form-hint">${escapeHtml(pieLabels[0] || '要素A')}</label>
+                  <input type="number" step="any" id="rec-pie-0" placeholder="0" />
+                </div>
+                <div>
+                  <label class="form-hint">${escapeHtml(pieLabels[1] || '要素B')}</label>
+                  <input type="number" step="any" id="rec-pie-1" placeholder="0" />
+                </div>
+                <div>
+                  <label class="form-hint">${escapeHtml(pieLabels[2] || '要素C')}</label>
+                  <input type="number" step="any" id="rec-pie-2" placeholder="0" />
+                </div>
+                <div>
+                  <label class="form-hint">${escapeHtml(pieLabels[3] || '要素D')}</label>
+                  <input type="number" step="any" id="rec-pie-3" placeholder="0" />
+                </div>
+              </div>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    function renderRecordItemHtml(plan, r) {
+      const cfg = plan.chartConfig || {};
+      const pieLabels = cfg.pieLabels || ['要素A', '要素B', '要素C', '要素D'];
+      const parts = [];
+      if (r.lineValue !== undefined && r.lineValue !== null && r.lineValue !== '') {
+        parts.push(`${cfg.lineLabel || '推移'}(${r.date || ''}): ${r.lineValue}`);
+      }
+      if (r.barA !== undefined && r.barA !== null && r.barA !== '') {
+        parts.push(`${cfg.barLabelA || 'A'}: ${r.barA}`);
+      }
+      if (r.barB !== undefined && r.barB !== null && r.barB !== '') {
+        parts.push(`${cfg.barLabelB || 'B'}: ${r.barB}`);
+      }
+      if (Array.isArray(r.pieValues) && r.pieValues.some(v => Number(v) > 0)) {
+        const pieStr = r.pieValues.map((v, idx) => `${pieLabels[idx] || '要素' + (idx + 1)}=${v || 0}`).join(' / ');
+        parts.push(`割合[${pieStr}]`);
+      }
+
+      return `
+        <div class="milestone-item">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span class="badge badge-navy">${escapeHtml(formatDatetime(r.recordedAt))}</span>
+            <div style="display:flex;gap:4px;">
+              <button type="button" class="btn-sm" onclick="openEditRecordModal('${r.id}')">編集</button>
+              <button type="button" class="btn-sm btn-crimson" onclick="deleteRecord('${r.id}')">削除</button>
+            </div>
+          </div>
+          <p style="margin:8px 0 4px;font-size:14px;">${escapeHtml(r.memo)}</p>
+          ${parts.length ? `<div class="form-hint" style="color:var(--navy);font-weight:600;">数値：${escapeHtml(parts.join(' ｜ '))}</div>` : ''}
+        </div>
+      `;
+    }
+
+    function setRecordFilter(mode) {
+      uiState.recordFilterMode = mode;
+      uiState.selectedPlanIdForRecord = null;
+      render();
+    }
+
+    function onRecordAchievementChange(planId, newStatus) {
+      const idx = appData.plans.findIndex(p => p.id === planId);
+      if (idx === -1) return;
+      appData.plans[idx].achievementStatus = newStatus;
+      persistAndRender();
+      showToast(`達成区分を「${newStatus}」に更新しました`);
+    }
+
+    function saveAchievedConclusion(planId) {
+      const planIdx = appData.plans.findIndex(p => p.id === planId);
+      if (planIdx === -1) return;
+      const plan = appData.plans[planIdx];
+      const title = (document.getElementById('rec-achieved-title')?.value || '').trim();
+      const conclusion = (document.getElementById('rec-achieved-conclusion')?.value || '').trim();
+
+      if (!title || !conclusion) {
+        showToast('自己取説のタイトルと結論を入力してください');
+        return;
+      }
+
+      plan.draftTitle = title;
+      plan.draftConclusion = conclusion;
+
+      const tIdx = appData.treatises.findIndex(t => t.planId === planId);
+      const planRecords = appData.records.filter(r => r.planId === planId);
+      const autoSummary = planRecords.length
+        ? planRecords.map(r => `[${r.date}] ${r.memo}`).join(' / ')
+        : plan.overview;
+
+      if (tIdx >= 0) {
+        appData.treatises[tIdx].title = title;
+        appData.treatises[tIdx].conclusion = conclusion;
+        appData.treatises[tIdx].updatedAt = getNowLocalDatetime();
+      } else {
+        appData.treatises.push({
+          planId,
+          title,
+          genre: plan.genre,
+          hypothesis: plan.hypothesisText,
+          experimentSummary: autoSummary,
+          selectedCharts: [...(plan.chartTypes || ['line'])],
+          conclusion,
+          publishStatus: '下書き',
+          visible: true,
+          order: appData.treatises.length,
+          updatedAt: getNowLocalDatetime()
+        });
+      }
+
+      persistAndRender();
+      showToast('自己取説のタイトルと結論を保存しました');
+    }
+
+    function submitExperimentRecord(e, planId) {
+      e.preventDefault();
+      const plan = appData.plans.find(p => p.id === planId);
+      if (!plan) return;
+
+      const recordedAt = document.getElementById('rec-dt').value || getNowLocalDatetime();
+      const memo = document.getElementById('rec-memo').value.trim();
+      if (!memo) {
+        showToast('実験内容・発見のメモを入力してください');
+        return;
+      }
+
+      const lineDate = document.getElementById('rec-line-date')?.value || recordedAt.slice(0, 10);
+      const lineValRaw = document.getElementById('rec-line-val')?.value;
+      const barARaw = document.getElementById('rec-bar-a')?.value;
+      const barBRaw = document.getElementById('rec-bar-b')?.value;
+
+      const pieIds = ['rec-pie-0', 'rec-pie-1', 'rec-pie-2', 'rec-pie-3'];
+      const hasPieInputs = pieIds.some(id => document.getElementById(id) !== null);
+      const pieValues = hasPieInputs
+        ? pieIds.map(id => Number(document.getElementById(id)?.value || 0))
+        : null;
+
+      const milestoneUpdates = {};
+      document.querySelectorAll('.ms-progress-input').forEach(inp => {
+        const msId = inp.dataset.msId;
+        const prog = Math.max(0, Math.min(100, Number(inp.value || 0)));
+        const achInp = document.querySelector(`.ms-achieved-input[data-ms-id="${msId}"]`);
+        const achDate = achInp ? achInp.value : '';
+        milestoneUpdates[msId] = { progress: prog, achievedDate: achDate };
+
+        const msObj = (plan.milestones || []).find(m => m.id === msId);
+        if (msObj) {
+          msObj.progress = prog;
+          msObj.achievedDate = achDate;
+        }
+      });
+
+      appData.records.push({
+        id: uid('rec'),
+        planId,
+        recordedAt,
+        date: lineDate,
+        memo,
+        lineValue: lineValRaw !== undefined && lineValRaw !== '' ? Number(lineValRaw) : '',
+        barA: barARaw !== undefined && barARaw !== '' ? Number(barARaw) : '',
+        barB: barBRaw !== undefined && barBRaw !== '' ? Number(barBRaw) : '',
+        pieValues,
+        milestoneUpdates
+      });
+
+      persistAndRender();
+      showToast('実証記録を保存しました');
+    }
+
+    function openEditRecordModal(recId) {
+      const rec = appData.records.find(r => r.id === recId);
+      if (!rec) return;
+      const panel = document.getElementById('modal-panel');
+      panel.innerHTML = `
+        <div class="card-header-row">
+          <h3 class="card-title">実証記録の編集</h3>
+          <button type="button" class="btn-sm" onclick="closeModal()">✕ 閉じる</button>
+        </div>
+        <form onsubmit="saveEditedRecord(event, '${rec.id}')">
+          <div class="form-group">
+            <label class="form-label">記録日時</label>
+            <input type="datetime-local" id="edit-rec-dt" value="${escapeHtml(rec.recordedAt)}" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label">実験内容・発見メモ</label>
+            <textarea id="edit-rec-memo" required>${escapeHtml(rec.memo)}</textarea>
+          </div>
+          <div class="grid-2">
+            <div class="form-group">
+              <label class="form-label">折れ線数値</label>
+              <input type="number" step="any" id="edit-rec-line" value="${rec.lineValue ?? ''}" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">測定日</label>
+              <input type="date" id="edit-rec-date" value="${escapeHtml(rec.date || '')}" />
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="form-group">
+              <label class="form-label">対比 A数値</label>
+              <input type="number" step="any" id="edit-rec-bara" value="${rec.barA ?? ''}" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">対比 B数値</label>
+              <input type="number" step="any" id="edit-rec-barb" value="${rec.barB ?? ''}" />
+            </div>
+          </div>
+          <button type="submit" class="btn-primary" style="width:100%;">保存する</button>
+        </form>
+      `;
+      openModal();
+    }
+
+    function saveEditedRecord(e, recId) {
+      e.preventDefault();
+      const idx = appData.records.findIndex(r => r.id === recId);
+      if (idx === -1) return;
+      const lineV = document.getElementById('edit-rec-line').value;
+      const barAV = document.getElementById('edit-rec-bara').value;
+      const barBV = document.getElementById('edit-rec-barb').value;
+      appData.records[idx] = {
+        ...appData.records[idx],
+        recordedAt: document.getElementById('edit-rec-dt').value,
+        memo: document.getElementById('edit-rec-memo').value.trim(),
+        date: document.getElementById('edit-rec-date').value,
+        lineValue: lineV !== '' ? Number(lineV) : '',
+        barA: barAV !== '' ? Number(barAV) : '',
+        barB: barBV !== '' ? Number(barBV) : ''
+      };
+      closeModal();
+      persistAndRender();
+      showToast('記録を更新しました');
+    }
+
+    function deleteRecord(recId) {
+      if (!confirm('この実証記録を削除しますか？')) return;
+      appData.records = appData.records.filter(r => r.id !== recId);
+      persistAndRender();
+      showToast('記録を削除しました');
+    }
+
+    /* =========================================================================
+       4. 分析ページ（観測データ解析＋グラフ画面からの直接記録）
+       ========================================================================= */
+    function renderAnalyzeView() {
+      const plans = appData.plans;
+      const selectedPlan = plans.find(p => p.id === uiState.selectedPlanIdForAnalyze) || plans[0] || null;
+      if (selectedPlan) {
+        uiState.selectedPlanIdForAnalyze = selectedPlan.id;
+      }
+
+      const planRecords = selectedPlan
+        ? appData.records.filter(r => r.planId === selectedPlan.id)
+        : [];
+
+      const chartTypes = selectedPlan ? (selectedPlan.chartTypes || ['line']) : [];
+
+      return `
+        <div class="section-banner">
+          <h2>4. 分析ページ（観測データ解析）</h2>
+          <p>天文学の観測チャートのように数値を可視化し、グラフ上から直接記録を追加できます。</p>
+        </div>
+
+        <div class="manuscript-card">
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label" for="analyze-plan-select">分析する仮説を選択</label>
+            ${plans.length === 0 ? `
+              <div class="empty-state">実証計画がまだありません。「2. 実証計画」から作成してください。</div>
+            ` : `
+              <select id="analyze-plan-select" onchange="uiState.selectedPlanIdForAnalyze = this.value; render();">
+                ${plans.map(p => `
+                  <option value="${p.id}" ${selectedPlan && p.id === selectedPlan.id ? 'selected' : ''}>
+                    [${escapeHtml(p.genre)}] ${escapeHtml(p.hypothesisText)}
+                  </option>
+                `).join('')}
+              </select>
+            `}
+          </div>
+        </div>
+
+        ${selectedPlan ? `
+          <div class="manuscript-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+              <span class="badge badge-gold">${escapeHtml(selectedPlan.genre)}</span>
+              <span class="badge badge-navy">記録件数：${planRecords.length}件</span>
+            </div>
+            <h3 class="card-title" style="margin-top:8px;">${escapeHtml(selectedPlan.hypothesisText)}</h3>
+            <div class="inline-kv">
+              <span><strong>目標：</strong>${escapeHtml(selectedPlan.goalQuantitative)}</span>
+              <span><strong>期間：</strong>${escapeHtml(selectedPlan.startDate || '未定')} 〜 ${escapeHtml(selectedPlan.goalDate)}</span>
+            </div>
+          </div>
+
+          ${chartTypes.map(type => `
+            <div class="chart-box">
+              <div class="chart-box-header">
+                <h4 class="chart-box-title">✦ ${escapeHtml(CHART_TYPES[type] ? CHART_TYPES[type].label : type)}</h4>
+                <span class="badge badge-gold">観測図</span>
+              </div>
+              <div class="chart-canvas-wrap">
+                <canvas id="analyze-chart-${type}"></canvas>
+              </div>
+            </div>
+          `).join('')}
+
+          <form class="manuscript-card" style="border-color:var(--gold);" onsubmit="submitDirectRecordFromAnalyze(event, '${selectedPlan.id}')">
+            <div class="card-header-row">
+              <div>
+                <h3 class="card-title">グラフから直接・実証記録を追加</h3>
+                <div class="card-meta">登録すると上の観測グラフが即座に更新されます</div>
+              </div>
+              <span class="badge badge-gold">即時反映</span>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="direct-rec-dt">記録日時</label>
+              <input type="datetime-local" id="direct-rec-dt" value="${getNowLocalDatetime()}" required />
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="direct-rec-memo">実験・観測メモ</label>
+              <textarea id="direct-rec-memo" required placeholder="グラフを見ながら気づいた変化や数値を記録"></textarea>
+            </div>
+
+            ${renderDynamicMetricInputs(selectedPlan).replace(/id="rec-/g, 'id="direct-rec-').replace(/for="rec-/g, 'for="direct-rec-')}
+
+            <button type="submit" class="btn-gold" style="width:100%;">◈ 記録を登録してグラフに反映</button>
+          </form>
+        ` : ''}
+      `;
+    }
+
+    function submitDirectRecordFromAnalyze(e, planId) {
+      e.preventDefault();
+      const recordedAt = document.getElementById('direct-rec-dt').value || getNowLocalDatetime();
+      const memo = document.getElementById('direct-rec-memo').value.trim();
+      if (!memo) {
+        showToast('観測メモを入力してください');
+        return;
+      }
+
+      const lineDate = document.getElementById('direct-rec-line-date')?.value || recordedAt.slice(0, 10);
+      const lineValRaw = document.getElementById('direct-rec-line-val')?.value;
+      const barARaw = document.getElementById('direct-rec-bar-a')?.value;
+      const barBRaw = document.getElementById('direct-rec-bar-b')?.value;
+      const pieIds = ['direct-rec-pie-0', 'direct-rec-pie-1', 'direct-rec-pie-2', 'direct-rec-pie-3'];
+      const hasPie = pieIds.some(id => document.getElementById(id) !== null);
+      const pieValues = hasPie ? pieIds.map(id => Number(document.getElementById(id)?.value || 0)) : null;
+
+      appData.records.push({
+        id: uid('rec'),
+        planId,
+        recordedAt,
+        date: lineDate,
+        memo,
+        lineValue: lineValRaw !== undefined && lineValRaw !== '' ? Number(lineValRaw) : '',
+        barA: barARaw !== undefined && barARaw !== '' ? Number(barARaw) : '',
+        barB: barBRaw !== undefined && barBRaw !== '' ? Number(barBRaw) : '',
+        pieValues,
+        milestoneUpdates: {}
+      });
+
+      persistAndRender();
+      showToast('記録を追加し、グラフを更新しました');
+    }
+
+    function buildChartInstance(canvasId, type, plan, records, darkTheme = true) {
+      const canvas = document.getElementById(canvasId);
+      if (!canvas || typeof Chart === 'undefined') return null;
+
+      const cfg = plan.chartConfig || {};
+      const textColor = darkTheme ? '#EAE0D5' : '#2C221E';
+      const gridColor = darkTheme ? 'rgba(212, 175, 55, 0.16)' : 'rgba(44, 34, 30, 0.12)';
+
+      if (type === 'line') {
+        const sorted = [...records]
+          .filter(r => r.lineValue !== undefined && r.lineValue !== null && r.lineValue !== '')
+          .sort((a, b) => (a.date || a.recordedAt || '').localeCompare(b.date || b.recordedAt || ''));
+
+        const labels = sorted.length ? sorted.map(r => r.date || (r.recordedAt || '').slice(0, 10)) : ['観測1', '観測2'];
+        const dataVals = sorted.length ? sorted.map(r => Number(r.lineValue)) : [0, 0];
+
+        return new Chart(canvas, {
+          type: 'line',
+          data: {
+            labels,
+            datasets: [{
+              label: cfg.lineLabel || '推移数値',
+              data: dataVals,
+              borderColor: '#E5B82E',
+              backgroundColor: 'rgba(229, 184, 46, 0.2)',
+              borderWidth: 2.5,
+              pointBackgroundColor: '#FFFDF7',
+              pointBorderColor: '#8B2635',
+              pointRadius: 4,
+              tension: 0.25,
+              fill: true
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { labels: { color: textColor, font: { family: "'Noto Sans JP', sans-serif" } } }
+            },
+            scales: {
+              x: { ticks: { color: textColor }, grid: { color: gridColor } },
+              y: { ticks: { color: textColor }, grid: { color: gridColor } }
+            }
+          }
+        });
+      }
+
+      if (type === 'bar') {
+        const barRecs = records.filter(r =>
+          (r.barA !== undefined && r.barA !== null && r.barA !== '') ||
+          (r.barB !== undefined && r.barB !== null && r.barB !== '')
+        );
+        const avgA = barRecs.length
+          ? barRecs.reduce((acc, r) => acc + Number(r.barA || 0), 0) / barRecs.length
+          : 0;
+        const avgB = barRecs.length
+          ? barRecs.reduce((acc, r) => acc + Number(r.barB || 0), 0) / barRecs.length
+          : 0;
+
+        return new Chart(canvas, {
+          type: 'bar',
+          data: {
+            labels: [cfg.barLabelA || 'A数値（平均）', cfg.barLabelB || 'B数値（平均）'],
+            datasets: [{
+              label: '平均比較値',
+              data: [Number(avgA.toFixed(1)), Number(avgB.toFixed(1))],
+              backgroundColor: ['#D4AF37', '#6C8EAD'],
+              borderColor: ['#B8860B', '#1B263B'],
+              borderWidth: 1.5
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { labels: { color: textColor } }
+            },
+            scales: {
+              x: { ticks: { color: textColor }, grid: { color: gridColor } },
+              y: { ticks: { color: textColor }, grid: { color: gridColor } }
+            }
+          }
+        });
+      }
+
+      if (type === 'pie') {
+        const pieLabels = cfg.pieLabels || ['要素A', '要素B', '要素C', '要素D'];
+        const totals = [0, 0, 0, 0];
+        records.forEach(r => {
+          if (Array.isArray(r.pieValues)) {
+            r.pieValues.forEach((v, idx) => {
+              if (idx < 4) totals[idx] += Number(v || 0);
+            });
+          }
+        });
+        const sumAll = totals.reduce((a, b) => a + b, 0);
+        const displayData = sumAll > 0 ? totals : [25, 25, 25, 25];
+
+        return new Chart(canvas, {
+          type: 'doughnut',
+          data: {
+            labels: pieLabels,
+            datasets: [{
+              data: displayData,
+              backgroundColor: ['#D4AF37', '#3A6B88', '#8B2635', '#588157'],
+              borderColor: darkTheme ? '#151E2E' : '#FCF9F2',
+              borderWidth: 2
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { position: 'bottom', labels: { color: textColor, boxWidth: 12 } }
+            }
+          }
+        });
+      }
+
+      return null;
+    }
+
+    function mountAnalyzeCharts() {
+      const plan = appData.plans.find(p => p.id === uiState.selectedPlanIdForAnalyze) || appData.plans[0];
+      if (!plan) return;
+      const records = appData.records.filter(r => r.planId === plan.id);
+      (plan.chartTypes || ['line']).forEach(type => {
+        activeCharts[`analyze_${type}`] = buildChartInstance(`analyze-chart-${type}`, type, plan, records, true);
+      });
+    }
+
+    /* =========================================================================
+       5. 自己取説ページの構築（論文・マニュアル編纂）
+       ========================================================================= */
+    function getAchievedPlans() {
+      return appData.plans.filter(p => p.achievementStatus === '達成（実証完了）');
+    }
+
+    function renderBuildView() {
+      const achievedPlans = getAchievedPlans();
+      const selectedPlan = achievedPlans.find(p => p.id === uiState.selectedPlanIdForBuild)
+        || achievedPlans[0]
+        || null;
+
+      if (selectedPlan) {
+        uiState.selectedPlanIdForBuild = selectedPlan.id;
+      }
+
+      const existingTreatise = selectedPlan
+        ? appData.treatises.find(t => t.planId === selectedPlan.id)
+        : null;
+
+      const planRecords = selectedPlan
+        ? appData.records.filter(r => r.planId === selectedPlan.id)
+        : [];
+
+      const defaultSummary = existingTreatise
+        ? existingTreatise.experimentSummary
+        : (planRecords.length
+            ? planRecords.map(r => `・${r.date || formatDatetime(r.recordedAt)}：${r.memo}`).join('\n')
+            : (selectedPlan ? selectedPlan.overview : ''));
+
+      const titleVal = existingTreatise
+        ? existingTreatise.title
+        : (selectedPlan ? (selectedPlan.draftTitle || `${selectedPlan.genre}の実証取説`) : '');
+
+      const hypothesisVal = existingTreatise
+        ? existingTreatise.hypothesis
+        : (selectedPlan ? selectedPlan.hypothesisText : '');
+
+      const conclusionVal = existingTreatise
+        ? existingTreatise.conclusion
+        : (selectedPlan ? (selectedPlan.draftConclusion || '') : '');
+
+      const selectedCharts = existingTreatise
+        ? (existingTreatise.selectedCharts || [])
+        : (selectedPlan ? (selectedPlan.chartTypes || []) : []);
+
+      const publishStatusVal = existingTreatise ? existingTreatise.publishStatus : '公開（発表済み）';
+      const visibleVal = existingTreatise ? Boolean(existingTreatise.visible) : true;
+
+      return `
+        <div class="section-banner">
+          <h2>5. 自己取説ページの構築</h2>
+          <p>達成区分が「達成（実証完了）」の仮説から、学術論文・古文書風の自己取説を編纂します。</p>
+        </div>
+
+        <div class="manuscript-card">
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label" for="build-plan-select">達成済みの実証計画を選択（${achievedPlans.length}件）</label>
+            ${achievedPlans.length === 0 ? `
+              <div class="empty-state">
+                達成区分が「達成（実証完了）」の計画がまだありません。<br/>「2. 実証計画」または「3. 実証記録」で達成区分を「達成（実証完了）」にしてください。
+              </div>
+            ` : `
+              <select id="build-plan-select" onchange="uiState.selectedPlanIdForBuild = this.value; render();">
+                ${achievedPlans.map(p => `
+                  <option value="${p.id}" ${selectedPlan && p.id === selectedPlan.id ? 'selected' : ''}>
+                    [${escapeHtml(p.genre)}] ${escapeHtml(p.draftTitle || p.hypothesisText)}
+                  </option>
+                `).join('')}
+              </select>
+            `}
+          </div>
+        </div>
+
+        ${selectedPlan ? `
+          <form class="manuscript-card" onsubmit="saveTreatiseBuild(event, '${selectedPlan.id}')">
+            <div class="card-header-row">
+              <h3 class="card-title">自己取説ページの編集・構築</h3>
+              <span class="badge badge-gold">${escapeHtml(selectedPlan.genre)}</span>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="build-title">タイトル（初期値：実証達成時の自己取説タイトル）</label>
+              <input type="text" id="build-title" value="${escapeHtml(titleVal)}" required />
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="build-hypothesis">仮説（自動引用・編集可）</label>
+              <textarea id="build-hypothesis" required>${escapeHtml(hypothesisVal)}</textarea>
+            </div>
+
+            <div class="form-group">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+                <label class="form-label" for="build-summary" style="margin:0;">実験内容・登録記録の結果</label>
+                ${planRecords.length > 0 ? `
+                  <button type="button" class="btn-sm" onclick="insertRecordsIntoBuildSummary('${selectedPlan.id}')">
+                    ↻ 記録ログを再引用
+                  </button>
+                ` : ''}
+              </div>
+              <textarea id="build-summary" style="min-height:110px;" required>${escapeHtml(defaultSummary)}</textarea>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">ページに表示するグラフの選択</label>
+              ${(selectedPlan.chartTypes && selectedPlan.chartTypes.length > 0 ? selectedPlan.chartTypes : ['line', 'bar', 'pie']).map(t => `
+                <label class="checkbox-card">
+                  <input type="checkbox" class="build-chart-cb" value="${t}" ${selectedCharts.includes(t) ? 'checked' : ''} />
+                  <span>${escapeHtml(CHART_TYPES[t] ? CHART_TYPES[t].label : t)}</span>
+                </label>
+              `).join('')}
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="build-conclusion">結論（自動引用・編集可）</label>
+              <textarea id="build-conclusion" required>${escapeHtml(conclusionVal)}</textarea>
+            </div>
+
+            <div class="grid-2">
+              <div class="form-group">
+                <label class="form-label" for="build-publish-status">発表区分</label>
+                <select id="build-publish-status">
+                  ${PUBLISH_STATUSES.map(ps => `
+                    <option value="${escapeHtml(ps)}" ${ps === publishStatusVal ? 'selected' : ''}>${escapeHtml(ps)}</option>
+                  `).join('')}
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="build-visible">表示設定（6. 自己取説一覧）</label>
+                <select id="build-visible">
+                  <option value="true" ${visibleVal ? 'selected' : ''}>表示する</option>
+                  <option value="false" ${!visibleVal ? 'selected' : ''}>非表示にする</option>
+                </select>
+              </div>
+            </div>
+
+            <button type="submit" class="btn-primary" style="width:100%;">📜 自己取説ページを保存する</button>
+          </form>
+        ` : ''}
+      `;
+    }
+
+    function insertRecordsIntoBuildSummary(planId) {
+      const recs = appData.records.filter(r => r.planId === planId);
+      const ta = document.getElementById('build-summary');
+      if (ta && recs.length) {
+        ta.value = recs.map(r => `・${r.date || formatDatetime(r.recordedAt)}：${r.memo}`).join('\n');
+        showToast('登録済みの記録結果を引用しました');
+      }
+    }
+
+    function saveTreatiseBuild(e, planId) {
+      e.preventDefault();
+      const plan = appData.plans.find(p => p.id === planId);
+      if (!plan) return;
+
+      const title = document.getElementById('build-title').value.trim();
+      const hypothesis = document.getElementById('build-hypothesis').value.trim();
+      const experimentSummary = document.getElementById('build-summary').value.trim();
+      const conclusion = document.getElementById('build-conclusion').value.trim();
+      const publishStatus = document.getElementById('build-publish-status').value;
+      const visible = document.getElementById('build-visible').value === 'true';
+      const selectedCharts = Array.from(document.querySelectorAll('.build-chart-cb:checked')).map(cb => cb.value);
+
+      if (!title || !conclusion) {
+        showToast('タイトルと結論を入力してください');
+        return;
+      }
+
+      const idx = appData.treatises.findIndex(t => t.planId === planId);
+      const item = {
+        planId,
+        title,
+        genre: plan.genre,
+        hypothesis,
+        experimentSummary,
+        selectedCharts,
+        conclusion,
+        publishStatus,
+        visible,
+        order: idx >= 0 ? appData.treatises[idx].order : appData.treatises.length,
+        updatedAt: getNowLocalDatetime()
+      };
+
+      if (idx >= 0) {
+        appData.treatises[idx] = item;
+      } else {
+        appData.treatises.push(item);
+      }
+
+      persistAndRender();
+      showToast('自己取説ページを保存しました');
+    }
+
+    /* =========================================================================
+       6. 自己取説（実証発表・閲覧モード）
+       ========================================================================= */
+    function getPublishedTreatises() {
+      const list = appData.treatises.filter(t => t.visible && t.publishStatus);
+
+      const genreFiltered = uiState.publishFilterGenre === 'ALL'
+        ? list
+        : list.filter(t => t.genre === uiState.publishFilterGenre);
+
+      if (uiState.publishSortMode === 'NEWEST') {
+        return [...genreFiltered].sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
+      }
+      if (uiState.publishSortMode === 'TITLE') {
+        return [...genreFiltered].sort((a, b) => (a.title || '').localeCompare(b.title || '', 'ja'));
+      }
+      return [...genreFiltered].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+    }
+
+    function renderPublishView() {
+      if (uiState.selectedTreatisePlanId) {
+        const treatise = appData.treatises.find(t => t.planId === uiState.selectedTreatisePlanId);
+        const plan = appData.plans.find(p => p.id === uiState.selectedTreatisePlanId);
+        if (!treatise || !plan) {
+          uiState.selectedTreatisePlanId = null;
+        } else {
+          return renderSingleTreatisePage(treatise, plan);
+        }
+      }
+
+      const treatises = getPublishedTreatises();
+      const hiddenCount = appData.treatises.filter(t => !t.visible).length;
+
+      return `
+        <div class="section-banner">
+          <h2>6. 自己取説（実証発表・閲覧）</h2>
+          <p>検証を経た「あなたの取扱説明書」の一覧です。タップすると古文書・論文の1ページが開きます。</p>
+        </div>
+
+        <div class="manuscript-card">
+          <div class="card-header-row">
+            <h3 class="card-title">表示条件・並び順</h3>
+            <span class="badge badge-sage">公開中 ${treatises.length}件${hiddenCount > 0 ? ` ／ 非表示 ${hiddenCount}件` : ''}</span>
+          </div>
+
+          <div class="filter-bar">
+            <select style="max-width:165px;" onchange="uiState.publishFilterGenre = this.value; render();" aria-label="ジャンル別絞り込み">
+              <option value="ALL" ${uiState.publishFilterGenre === 'ALL' ? 'selected' : ''}>ジャンル：すべて</option>
+              ${appData.genres.map(g => `<option value="${escapeHtml(g)}" ${uiState.publishFilterGenre === g ? 'selected' : ''}>${escapeHtml(g)}</option>`).join('')}
+            </select>
+
+            <select style="max-width:175px;" onchange="uiState.publishSortMode = this.value; render();" aria-label="並び順">
+              <option value="MANUAL" ${uiState.publishSortMode === 'MANUAL' ? 'selected' : ''}>並び順：任意順（手動）</option>
+              <option value="NEWEST" ${uiState.publishSortMode === 'NEWEST' ? 'selected' : ''}>並び順：更新日時順</option>
+              <option value="TITLE" ${uiState.publishSortMode === 'TITLE' ? 'selected' : ''}>並び順：五十音順</option>
+            </select>
+          </div>
+
+          ${treatises.length === 0 ? `
+            <div class="empty-state">
+              表示対象の自己取説がありません。「5. 取説構築」で発表区分と表示設定を確認してください。
+            </div>
+          ` : treatises.map((t, idx) => `
+            <div class="milestone-item" style="background:#FFFDF7;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+                <div>
+                  <span class="badge badge-gold">${escapeHtml(t.genre)}</span>
+                  <span class="badge badge-crimson">${escapeHtml(t.publishStatus)}</span>
+                </div>
+                <div style="display:flex;gap:4px;">
+                  <button type="button" class="btn-sm" onclick="moveTreatiseOrder('${t.planId}', -1)" ${idx === 0 ? 'disabled' : ''} title="上へ移動">▲</button>
+                  <button type="button" class="btn-sm" onclick="moveTreatiseOrder('${t.planId}', 1)" ${idx === treatises.length - 1 ? 'disabled' : ''} title="下へ移動">▼</button>
+                </div>
+              </div>
+
+              <h4 class="card-title" style="margin-top:8px;font-size:17px;cursor:pointer;color:var(--navy);" onclick="openSingleTreatise('${t.planId}')">
+                📜 ${escapeHtml(t.title)}
+              </h4>
+              <p class="form-hint" style="margin-top:4px;color:var(--ink-secondary);">
+                ${escapeHtml(t.conclusion)}
+              </p>
+
+              <div class="row-actions">
+                <button type="button" class="btn-primary btn-sm" onclick="openSingleTreatise('${t.planId}')">
+                  1ページで読む
+                </button>
+                <button type="button" class="btn-sm" onclick="jumpToBuildTreatise('${t.planId}')">
+                  ✎ 編集
+                </button>
+                <button type="button" class="btn-sm btn-crimson" onclick="hideTreatiseOneTap('${t.planId}')">
+                  🙈 非表示
+                </button>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function renderSingleTreatisePage(treatise, plan) {
+      const records = appData.records.filter(r => r.planId === plan.id);
+      const chartsToShow = treatise.selectedCharts || [];
+
+      return `
+        <div style="margin-bottom:10px;">
+          <button type="button" class="btn-sm" onclick="uiState.selectedTreatisePlanId = null; render();">
+            ← 一覧へ戻る
+          </button>
+        </div>
+
+        <article class="treatise-paper">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+            <span class="treatise-seal">${escapeHtml(treatise.publishStatus)}</span>
+            <span class="badge badge-gold">領域：${escapeHtml(treatise.genre)}</span>
+          </div>
+
+          <h2 class="treatise-title">${escapeHtml(treatise.title)}</h2>
+          <div class="card-meta">最終編纂：${escapeHtml(formatDatetime(treatise.updatedAt))}</div>
+
+          <section class="treatise-block">
+            <div class="treatise-block-label">Ⅰ. 仮説（Hypothesis）</div>
+            <p style="margin:4px 0 0;">${escapeHtml(treatise.hypothesis)}</p>
+          </section>
+
+          <section class="treatise-block">
+            <div class="treatise-block-label">Ⅱ. 実験内容・観測結果（Experiment & Findings）</div>
+            <p style="margin:4px 0 0;white-space:pre-line;">${escapeHtml(treatise.experimentSummary)}</p>
+          </section>
+
+          ${chartsToShow.length > 0 ? `
+            <section class="treatise-block">
+              <div class="treatise-block-label">Ⅲ. 観測図表（Observational Charts）</div>
+              ${chartsToShow.map(type => `
+                <div class="chart-box" style="margin-top:8px;">
+                  <div class="chart-box-header">
+                    <h4 class="chart-box-title">${escapeHtml(CHART_TYPES[type] ? CHART_TYPES[type].label : type)}</h4>
+                  </div>
+                  <div class="chart-canvas-wrap">
+                    <canvas id="treatise-chart-${type}"></canvas>
+                  </div>
+                </div>
+              `).join('')}
+            </section>
+          ` : ''}
+
+          <section class="treatise-block">
+            <div class="treatise-block-label">Ⅳ. 結論・自己取扱ルール（Conclusion）</div>
+            <div class="treatise-conclusion">
+              ${escapeHtml(treatise.conclusion)}
+            </div>
+          </section>
+
+          <div class="treatise-footer-actions">
+            <button type="button" class="btn-primary" style="flex:1;" onclick="jumpToBuildTreatise('${treatise.planId}')">
+              ✎ この自己取説を編集する
+            </button>
+            <button type="button" class="btn-crimson" style="flex:1;" onclick="hideTreatiseOneTap('${treatise.planId}')">
+              🙈 非表示にする
+            </button>
+          </div>
+        </article>
+      `;
+    }
+
+    function mountTreatiseCharts() {
+      if (!uiState.selectedTreatisePlanId) return;
+      const treatise = appData.treatises.find(t => t.planId === uiState.selectedTreatisePlanId);
+      const plan = appData.plans.find(p => p.id === uiState.selectedTreatisePlanId);
+      if (!treatise || !plan) return;
+      const records = appData.records.filter(r => r.planId === plan.id);
+      (treatise.selectedCharts || []).forEach(type => {
+        activeCharts[`treatise_${type}`] = buildChartInstance(`treatise-chart-${type}`, type, plan, records, true);
+      });
+    }
+
+    function openSingleTreatise(planId) {
+      uiState.selectedTreatisePlanId = planId;
+      uiState.view = 'publish';
+      render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function jumpToBuildTreatise(planId) {
+      uiState.selectedTreatisePlanId = null;
+      uiState.selectedPlanIdForBuild = planId;
+      uiState.view = 'build';
+      render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function hideTreatiseOneTap(planId) {
+      const idx = appData.treatises.findIndex(t => t.planId === planId);
+      if (idx === -1) return;
+      appData.treatises[idx].visible = false;
+      appData.treatises[idx].updatedAt = getNowLocalDatetime();
+      uiState.selectedTreatisePlanId = null;
+      persistAndRender();
+      showToast('自己取説を非表示にしました');
+    }
+
+    function moveTreatiseOrder(planId, delta) {
+      uiState.publishSortMode = 'MANUAL';
+      const ordered = [...appData.treatises].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+      ordered.forEach((item, i) => { item.order = i; });
+      const idx = ordered.findIndex(t => t.planId === planId);
+      const targetIdx = idx + delta;
+      if (idx < 0 || targetIdx < 0 || targetIdx >= ordered.length) return;
+
+      const tempOrder = ordered[idx].order;
+      ordered[idx].order = ordered[targetIdx].order;
+      ordered[targetIdx].order = tempOrder;
+
+      persistAndRender();
+      showToast('並び順を更新しました');
+    }
+
+    render();
+  </script>
+</body>
+</html>
