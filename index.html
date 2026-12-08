@@ -317,6 +317,7 @@
     input[type="number"],
     input[type="date"],
     input[type="datetime-local"],
+    input[type="search"],
     select,
     textarea {
       width: 100%;
@@ -712,6 +713,12 @@
     .inline-kv span strong {
       color: var(--ink-primary);
     }
+
+    .search-pair {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
   </style>
 </head>
 <body>
@@ -810,10 +817,13 @@
     const activeCharts = {};
 
     const uiState = {
-      view: 'observe',
+      view: 'record',
       observeFilterCategory: 'ALL',
       observeFilterGenre: 'ALL',
       recordFilterMode: 'ACTIVE_STARTED',
+      recordSearchQuery: '',
+      analyzeSearchQuery: '',
+      buildSearchQuery: '',
       selectedPlanIdForRecord: null,
       selectedPlanIdForAnalyze: null,
       selectedPlanIdForBuild: null,
@@ -859,6 +869,42 @@
       showToast._timer = setTimeout(() => {
         el.classList.remove('show');
       }, 2600);
+    }
+
+    function getPlanSelectorTitle(plan) {
+      if (!plan) return '';
+      if (plan.selectorTitle && plan.selectorTitle.trim() !== '') {
+        return plan.selectorTitle.trim();
+      }
+      const raw = (plan.hypothesisText || '').trim();
+      return raw.length > 28 ? raw.slice(0, 28) + '…' : (raw || '無題の仮説');
+    }
+
+    function sortPlansByNewest(plans) {
+      return [...(plans || [])].sort((a, b) => {
+        const ta = a.updatedAt || a.createdAt || '';
+        const tb = b.updatedAt || b.createdAt || '';
+        if (ta !== tb) return tb.localeCompare(ta);
+        return String(b.id || '').localeCompare(String(a.id || ''));
+      });
+    }
+
+    function filterPlansBySearch(plans, query) {
+      const q = (query || '').trim().toLowerCase();
+      if (!q) return plans;
+      return plans.filter(p => {
+        const title = getPlanSelectorTitle(p).toLowerCase();
+        const hyp = (p.hypothesisText || '').toLowerCase();
+        const genre = (p.genre || '').toLowerCase();
+        const cat = (p.category || '').toLowerCase();
+        return title.includes(q) || hyp.includes(q) || genre.includes(q) || cat.includes(q);
+      });
+    }
+
+    function touchPlanUpdatedAt(plan) {
+      if (plan) {
+        plan.updatedAt = getNowLocalDatetime();
+      }
     }
 
     function createSampleData() {
@@ -913,6 +959,9 @@
           {
             id: plan1Id,
             observationId: obs1Id,
+            selectorTitle: '就寝90分前デジタル断ち',
+            createdAt: `${past1}T21:30`,
+            updatedAt: `${past2}T08:05`,
             hypothesisText: '就寝90分前以降は画面を閉じ、紙の本か星図・静かな音に切り替えると、深い休息と朝の集中時間が伸びるのではないか。',
             genre: '生活習慣',
             category: '行動パターン',
@@ -939,6 +988,9 @@
           {
             id: plan2Id,
             observationId: obs2Id,
+            selectorTitle: '最初の15分・粗下書きルール',
+            createdAt: `${past2}T10:45`,
+            updatedAt: `${today}T10:20`,
             hypothesisText: '最初の15分間は「粗い下書き・仮説の箇条書き」のみを許すルールにすると、着手までの摩擦が激減するのではないか。',
             genre: '仕事・知的生産',
             category: '思考の癖',
@@ -965,6 +1017,9 @@
           {
             id: plan3Id,
             observationId: obs3Id,
+            selectorTitle: '16時以降の10分無音休憩',
+            createdAt: nowDt,
+            updatedAt: nowDt,
             hypothesisText: '16時以降に10分間の無音・目を閉じる休憩を挟むと、夕方の消耗度が下がるのではないか。',
             genre: 'メンタル・整調',
             category: '体調・リズム',
@@ -1077,11 +1132,18 @@
           return initial;
         }
         const parsed = JSON.parse(raw);
+        const plans = Array.isArray(parsed.plans)
+          ? parsed.plans.map(p => ({
+              ...p,
+              selectorTitle: p.selectorTitle !== undefined ? p.selectorTitle : '',
+              updatedAt: p.updatedAt || p.createdAt || getNowLocalDatetime()
+            }))
+          : [];
         return {
           categories: Array.isArray(parsed.categories) ? parsed.categories : [],
           genres: Array.isArray(parsed.genres) ? parsed.genres : [],
           observations: Array.isArray(parsed.observations) ? parsed.observations : [],
-          plans: Array.isArray(parsed.plans) ? parsed.plans : [],
+          plans,
           records: Array.isArray(parsed.records) ? parsed.records : [],
           treatises: Array.isArray(parsed.treatises) ? parsed.treatises : []
         };
@@ -1196,7 +1258,7 @@
           mountTreatiseCharts();
           break;
         default:
-          main.innerHTML = renderObserveView();
+          main.innerHTML = renderRecordView();
       }
     }
 
@@ -1437,7 +1499,11 @@
             categories: Array.isArray(source.categories) ? source.categories : appData.categories,
             genres: Array.isArray(source.genres) ? source.genres : appData.genres,
             observations: source.observations,
-            plans: source.plans,
+            plans: source.plans.map(p => ({
+              ...p,
+              selectorTitle: p.selectorTitle !== undefined ? p.selectorTitle : '',
+              updatedAt: p.updatedAt || p.createdAt || getNowLocalDatetime()
+            })),
             records: Array.isArray(source.records) ? source.records : [],
             treatises: Array.isArray(source.treatises) ? source.treatises : []
           };
@@ -1763,6 +1829,10 @@
 
       const selectedObs = appData.observations.find(o => o.id === selectedObsId);
 
+      const defaultSelectorTitle = editingPlan
+        ? (editingPlan.selectorTitle || '')
+        : '';
+
       const defaultHypothesis = editingPlan
         ? editingPlan.hypothesisText
         : (selectedObs ? selectedObs.hypothesis : '');
@@ -1799,6 +1869,8 @@
       const statusVal = editingPlan ? editingPlan.achievementStatus : '未着手';
       const isAchieved = statusVal === '達成（実証完了）';
 
+      const orderedPlans = sortPlansByNewest(appData.plans);
+
       return `
         <div class="section-banner">
           <h2>2. 仮説の実証計画の作成</h2>
@@ -1821,6 +1893,12 @@
                 </option>
               `).join('')}
             </select>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="plan-selector-title">仮説選択ウィンドウに表示するタイトル（任意・編集可）</label>
+            <input type="text" id="plan-selector-title" value="${escapeHtml(defaultSelectorTitle)}" placeholder="例：朝の集中実験、15分下書き検証（空欄なら仮説から自動表示）" />
+            <div class="form-hint">検証記録・分析観測・取説構築の仮説選択に表示される見出しです。いつでも編集できます。</div>
           </div>
 
           <div class="form-group">
@@ -1965,10 +2043,10 @@
         </form>
 
         <div class="manuscript-card">
-          <h3 class="card-title" style="margin-bottom:10px;">登録済みの実証計画一覧（${appData.plans.length}件）</h3>
-          ${appData.plans.length === 0 ? `
+          <h3 class="card-title" style="margin-bottom:10px;">登録済みの実証計画一覧（更新が新しい順・${orderedPlans.length}件）</h3>
+          ${orderedPlans.length === 0 ? `
             <div class="empty-state">まだ実証計画はありません。</div>
-          ` : appData.plans.map(p => `
+          ` : orderedPlans.map(p => `
             <div class="milestone-item">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
                 <div>
@@ -1976,10 +2054,11 @@
                   <span class="badge ${p.achievementStatus === '達成（実証完了）' ? 'badge-sage' : 'badge-navy'}">${escapeHtml(p.achievementStatus)}</span>
                 </div>
                 <span style="font-size:11px;color:var(--ink-muted);">
-                  開始: ${p.startDate ? escapeHtml(p.startDate) : '未登録'} ／ 目標: ${escapeHtml(p.goalDate)}
+                  更新: ${escapeHtml(formatDatetime(p.updatedAt || p.createdAt))}
                 </span>
               </div>
-              <div style="font-weight:700;margin-top:6px;">仮説：${escapeHtml(p.hypothesisText)}</div>
+              <div style="font-weight:700;margin-top:6px;color:var(--navy);">検索タイトル：${escapeHtml(getPlanSelectorTitle(p))}</div>
+              <div style="margin-top:3px;">仮説：${escapeHtml(p.hypothesisText)}</div>
               <div class="inline-kv">
                 <span><strong>ゴール：</strong>${escapeHtml(p.goalQualitative)}（${escapeHtml(p.goalQuantitative)}）</span>
               </div>
@@ -1988,7 +2067,7 @@
                 <span><strong>マイルストーン：</strong>${(p.milestones || []).length}件</span>
               </div>
               <div class="row-actions">
-                <button type="button" class="btn-sm" onclick="editPlan('${p.id}')">✎ 編集</button>
+                <button type="button" class="btn-sm" onclick="editPlan('${p.id}')">✎ タイトル・計画を編集</button>
                 <button type="button" class="btn-sm btn-crimson" onclick="deletePlan('${p.id}')">🗑 削除</button>
               </div>
             </div>
@@ -2092,6 +2171,7 @@
       }
 
       const observationId = document.getElementById('plan-obs-select').value;
+      const selectorTitle = (document.getElementById('plan-selector-title')?.value || '').trim();
       const hypothesisText = document.getElementById('plan-hypothesis-text').value.trim();
       const genre = document.getElementById('plan-genre').value;
       const category = document.getElementById('plan-category').value;
@@ -2120,6 +2200,7 @@
         ? appData.plans.find(p => p.id === uiState._editingPlanId)
         : null;
 
+      const nowStamp = getNowLocalDatetime();
       const planId = editingPlan ? editingPlan.id : uid('plan');
       const finalTitle = draftTitle || `${genre}の実証ルール（${goalQuantitative || hypothesisText.slice(0, 14)}）`;
       const finalConclusion = draftConclusion || `${hypothesisText} — 検証完了により確立。`;
@@ -2127,6 +2208,9 @@
       const planObj = {
         id: planId,
         observationId,
+        selectorTitle,
+        createdAt: editingPlan ? (editingPlan.createdAt || nowStamp) : nowStamp,
+        updatedAt: nowStamp,
         hypothesisText,
         genre,
         category,
@@ -2164,7 +2248,7 @@
             genre,
             hypothesis: hypothesisText,
             conclusion: finalConclusion,
-            updatedAt: getNowLocalDatetime()
+            updatedAt: nowStamp
           };
         } else {
           appData.treatises.push({
@@ -2178,11 +2262,13 @@
             publishStatus: '下書き',
             visible: true,
             order: appData.treatises.length,
-            updatedAt: getNowLocalDatetime()
+            updatedAt: nowStamp
           });
         }
       }
 
+      uiState.selectedPlanIdForRecord = planId;
+      uiState.selectedPlanIdForAnalyze = planId;
       uiState._editingPlanId = null;
       uiState._prefillObsId = null;
       uiState._planFormInitialized = false;
@@ -2215,11 +2301,51 @@
       showToast('実証計画を削除しました');
     }
 
+    function openQuickEditSelectorTitleModal(planId, returnView = 'record') {
+      const plan = appData.plans.find(p => p.id === planId);
+      if (!plan) return;
+      const panel = document.getElementById('modal-panel');
+      panel.innerHTML = `
+        <div class="card-header-row">
+          <div>
+            <h3 class="card-title">仮説選択タイトルの編集</h3>
+            <div class="card-meta">検索窓・選択リストに表示される見出しを任意で設定します</div>
+          </div>
+          <button type="button" class="btn-sm" onclick="closeModal()">✕ 閉じる</button>
+        </div>
+        <form onsubmit="saveQuickSelectorTitle(event, '${plan.id}', '${returnView}')">
+          <div class="form-group">
+            <label class="form-label" for="quick-selector-title">表示タイトル（任意）</label>
+            <input type="text" id="quick-selector-title" value="${escapeHtml(plan.selectorTitle || '')}" placeholder="例：就寝前スマホ断ち／朝集中" />
+            <div class="form-hint">空欄にすると仮説の冒頭から自動表示されます。</div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">対象の仮説</label>
+            <div class="form-hint" style="color:var(--ink-secondary);">${escapeHtml(plan.hypothesisText)}</div>
+          </div>
+          <button type="submit" class="btn-primary" style="width:100%;">タイトルを保存する</button>
+        </form>
+      `;
+      openModal();
+    }
+
+    function saveQuickSelectorTitle(e, planId, returnView) {
+      e.preventDefault();
+      const idx = appData.plans.findIndex(p => p.id === planId);
+      if (idx === -1) return;
+      appData.plans[idx].selectorTitle = (document.getElementById('quick-selector-title')?.value || '').trim();
+      touchPlanUpdatedAt(appData.plans[idx]);
+      uiState.view = returnView;
+      closeModal();
+      persistAndRender();
+      showToast('仮説選択タイトルを更新しました（更新順の先頭へ移動）');
+    }
+
     /* =========================================================================
        3. 実証に対する記録
        ========================================================================= */
     function getFilteredPlansForRecord() {
-      return appData.plans.filter(p => {
+      const base = appData.plans.filter(p => {
         const hasStart = Boolean(p.startDate && p.startDate.trim() !== '');
         const isCompleted = p.achievementStatus === '達成（実証完了）';
 
@@ -2231,19 +2357,24 @@
         }
         return true;
       });
+      return sortPlansByNewest(base);
     }
 
     function renderRecordView() {
       const candidatePlans = getFilteredPlansForRecord();
+      const searchablePlans = filterPlansBySearch(candidatePlans, uiState.recordSearchQuery);
 
-      let currentPlan = candidatePlans.find(p => p.id === uiState.selectedPlanIdForRecord)
+      let currentPlan = searchablePlans.find(p => p.id === uiState.selectedPlanIdForRecord)
+        || candidatePlans.find(p => p.id === uiState.selectedPlanIdForRecord)
+        || searchablePlans[0]
         || candidatePlans[0]
-        || appData.plans.find(p => p.id === uiState.selectedPlanIdForRecord)
         || null;
 
       if (currentPlan) {
         uiState.selectedPlanIdForRecord = currentPlan.id;
       }
+
+      const selectOptionsList = searchablePlans.length > 0 ? searchablePlans : candidatePlans;
 
       const planRecords = currentPlan
         ? appData.records.filter(r => r.planId === currentPlan.id).sort((a, b) => (b.recordedAt || '').localeCompare(a.recordedAt || ''))
@@ -2259,8 +2390,8 @@
 
         <div class="manuscript-card">
           <div class="card-header-row">
-            <h3 class="card-title">対象仮説の絞り込み</h3>
-            <span class="badge badge-navy">${candidatePlans.length}件該当</span>
+            <h3 class="card-title">仮説の検索・選択（更新が新しい順）</h3>
+            <span class="badge badge-navy">${searchablePlans.length}/${candidatePlans.length}件</span>
           </div>
 
           <div class="filter-bar">
@@ -2280,15 +2411,28 @@
               現在の絞り込み条件に一致する仮説はありません。<br/>上のボタンから「開始日未登録」や「すべて表示」に切り替えるか、「2. 実証計画」で開始日を設定してください。
             </div>
           ` : `
-            <div class="form-group" style="margin-bottom:0;">
-              <label class="form-label" for="record-plan-select">記録する仮説を選択</label>
-              <select id="record-plan-select" onchange="uiState.selectedPlanIdForRecord = this.value; render();">
-                ${candidatePlans.map(p => `
-                  <option value="${p.id}" ${currentPlan && p.id === currentPlan.id ? 'selected' : ''}>
-                    [${escapeHtml(p.genre)}] ${escapeHtml(p.hypothesisText)}（${escapeHtml(p.achievementStatus)}）
-                  </option>
-                `).join('')}
-              </select>
+            <div class="search-pair">
+              <div>
+                <label class="form-label" for="record-plan-search">仮説を検索（タイトル・仮説文・ジャンル・区分）</label>
+                <div style="display:flex;gap:6px;">
+                  <input type="search" id="record-plan-search" value="${escapeHtml(uiState.recordSearchQuery)}" placeholder="キーワードを入力して絞り込み..." oninput="uiState.recordSearchQuery = this.value; render();" />
+                  ${uiState.recordSearchQuery ? `<button type="button" class="btn-sm" onclick="uiState.recordSearchQuery = ''; render();">クリア</button>` : ''}
+                </div>
+              </div>
+
+              <div>
+                <label class="form-label" for="record-plan-select">記録する仮説を選択（最新更新が上）</label>
+                <select id="record-plan-select" onchange="uiState.selectedPlanIdForRecord = this.value; render();">
+                  ${selectOptionsList.map(p => `
+                    <option value="${p.id}" ${currentPlan && p.id === currentPlan.id ? 'selected' : ''}>
+                      【${escapeHtml(getPlanSelectorTitle(p))}】 [${escapeHtml(p.genre)}] ${escapeHtml(p.hypothesisText)}
+                    </option>
+                  `).join('')}
+                </select>
+                ${uiState.recordSearchQuery && searchablePlans.length === 0 ? `
+                  <div class="form-hint" style="color:var(--crimson);">検索語に一致する候補がないため、全候補を表示しています。</div>
+                ` : ''}
+              </div>
             </div>
           `}
         </div>
@@ -2296,11 +2440,20 @@
         ${currentPlan ? `
           <div class="manuscript-card">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-              <span class="badge badge-gold">${escapeHtml(currentPlan.genre)}</span>
-              <span class="badge ${isCurrentAchieved ? 'badge-sage' : 'badge-navy'}">${escapeHtml(currentPlan.achievementStatus)}</span>
+              <div>
+                <span class="badge badge-gold">${escapeHtml(currentPlan.genre)}</span>
+                <span class="badge ${isCurrentAchieved ? 'badge-sage' : 'badge-navy'}">${escapeHtml(currentPlan.achievementStatus)}</span>
+              </div>
+              <button type="button" class="btn-sm" onclick="openQuickEditSelectorTitleModal('${currentPlan.id}', 'record')">
+                ✎ 選択タイトルを編集
+              </button>
             </div>
-            <h3 class="card-title" style="margin-top:8px;">${escapeHtml(currentPlan.hypothesisText)}</h3>
+            <div class="form-hint" style="margin-top:6px;color:var(--navy);font-weight:700;">
+              表示タイトル：${escapeHtml(getPlanSelectorTitle(currentPlan))}
+            </div>
+            <h3 class="card-title" style="margin-top:4px;">${escapeHtml(currentPlan.hypothesisText)}</h3>
             <div class="inline-kv">
+              <span><strong>更新：</strong>${escapeHtml(formatDatetime(currentPlan.updatedAt || currentPlan.createdAt))}</span>
               <span><strong>開始日：</strong>${currentPlan.startDate ? escapeHtml(currentPlan.startDate) : '未登録'}</span>
               <span><strong>目標日：</strong>${escapeHtml(currentPlan.goalDate)}</span>
               <span><strong>ゴール：</strong>${escapeHtml(currentPlan.goalQuantitative)}</span>
@@ -2494,6 +2647,7 @@
       const idx = appData.plans.findIndex(p => p.id === planId);
       if (idx === -1) return;
       appData.plans[idx].achievementStatus = newStatus;
+      touchPlanUpdatedAt(appData.plans[idx]);
       persistAndRender();
       showToast(`達成区分を「${newStatus}」に更新しました`);
     }
@@ -2510,8 +2664,10 @@
         return;
       }
 
+      const nowStamp = getNowLocalDatetime();
       plan.draftTitle = title;
       plan.draftConclusion = conclusion;
+      plan.updatedAt = nowStamp;
 
       const tIdx = appData.treatises.findIndex(t => t.planId === planId);
       const planRecords = appData.records.filter(r => r.planId === planId);
@@ -2522,7 +2678,7 @@
       if (tIdx >= 0) {
         appData.treatises[tIdx].title = title;
         appData.treatises[tIdx].conclusion = conclusion;
-        appData.treatises[tIdx].updatedAt = getNowLocalDatetime();
+        appData.treatises[tIdx].updatedAt = nowStamp;
       } else {
         appData.treatises.push({
           planId,
@@ -2535,7 +2691,7 @@
           publishStatus: '下書き',
           visible: true,
           order: appData.treatises.length,
-          updatedAt: getNowLocalDatetime()
+          updatedAt: nowStamp
         });
       }
 
@@ -2594,6 +2750,7 @@
         milestoneUpdates
       });
 
+      touchPlanUpdatedAt(plan);
       persistAndRender();
       showToast('実証記録を保存しました');
     }
@@ -2658,6 +2815,8 @@
         barA: barAV !== '' ? Number(barAV) : '',
         barB: barBV !== '' ? Number(barBV) : ''
       };
+      const plan = appData.plans.find(p => p.id === appData.records[idx].planId);
+      touchPlanUpdatedAt(plan);
       closeModal();
       persistAndRender();
       showToast('記録を更新しました');
@@ -2665,7 +2824,12 @@
 
     function deleteRecord(recId) {
       if (!confirm('この実証記録を削除しますか？')) return;
+      const target = appData.records.find(r => r.id === recId);
       appData.records = appData.records.filter(r => r.id !== recId);
+      if (target) {
+        const plan = appData.plans.find(p => p.id === target.planId);
+        touchPlanUpdatedAt(plan);
+      }
       persistAndRender();
       showToast('記録を削除しました');
     }
@@ -2760,11 +2924,20 @@
     }
 
     function renderAnalyzeView() {
-      const plans = appData.plans;
-      const selectedPlan = plans.find(p => p.id === uiState.selectedPlanIdForAnalyze) || plans[0] || null;
+      const allSortedPlans = sortPlansByNewest(appData.plans);
+      const searchablePlans = filterPlansBySearch(allSortedPlans, uiState.analyzeSearchQuery);
+
+      const selectedPlan = searchablePlans.find(p => p.id === uiState.selectedPlanIdForAnalyze)
+        || allSortedPlans.find(p => p.id === uiState.selectedPlanIdForAnalyze)
+        || searchablePlans[0]
+        || allSortedPlans[0]
+        || null;
+
       if (selectedPlan) {
         uiState.selectedPlanIdForAnalyze = selectedPlan.id;
       }
+
+      const selectOptionsList = searchablePlans.length > 0 ? searchablePlans : allSortedPlans;
 
       const planRecords = selectedPlan
         ? appData.records.filter(r => r.planId === selectedPlan.id)
@@ -2779,29 +2952,47 @@
         </div>
 
         <div class="manuscript-card">
-          <div class="form-group" style="margin-bottom:0;">
-            <label class="form-label" for="analyze-plan-select">分析する仮説を選択</label>
-            ${plans.length === 0 ? `
-              <div class="empty-state">実証計画がまだありません。「2. 実証計画」から作成してください。</div>
-            ` : `
-              <select id="analyze-plan-select" onchange="uiState.selectedPlanIdForAnalyze = this.value; render();">
-                ${plans.map(p => `
-                  <option value="${p.id}" ${selectedPlan && p.id === selectedPlan.id ? 'selected' : ''}>
-                    [${escapeHtml(p.genre)}] ${escapeHtml(p.hypothesisText)}
-                  </option>
-                `).join('')}
-              </select>
-            `}
-          </div>
+          ${allSortedPlans.length === 0 ? `
+            <div class="empty-state">実証計画がまだありません。「2. 実証計画」から作成してください。</div>
+          ` : `
+            <div class="search-pair">
+              <div>
+                <label class="form-label" for="analyze-plan-search">仮説を検索（更新が新しい順・${searchablePlans.length}/${allSortedPlans.length}件）</label>
+                <div style="display:flex;gap:6px;">
+                  <input type="search" id="analyze-plan-search" value="${escapeHtml(uiState.analyzeSearchQuery)}" placeholder="タイトル・仮説文で絞り込み..." oninput="uiState.analyzeSearchQuery = this.value; render();" />
+                  ${uiState.analyzeSearchQuery ? `<button type="button" class="btn-sm" onclick="uiState.analyzeSearchQuery = ''; render();">クリア</button>` : ''}
+                </div>
+              </div>
+
+              <div>
+                <label class="form-label" for="analyze-plan-select">分析する仮説を選択</label>
+                <select id="analyze-plan-select" onchange="uiState.selectedPlanIdForAnalyze = this.value; render();">
+                  ${selectOptionsList.map(p => `
+                    <option value="${p.id}" ${selectedPlan && p.id === selectedPlan.id ? 'selected' : ''}>
+                      【${escapeHtml(getPlanSelectorTitle(p))}】 [${escapeHtml(p.genre)}] ${escapeHtml(p.hypothesisText)}
+                    </option>
+                  `).join('')}
+                </select>
+              </div>
+            </div>
+          `}
         </div>
 
         ${selectedPlan ? `
           <div class="manuscript-card">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
-              <span class="badge badge-gold">${escapeHtml(selectedPlan.genre)}</span>
-              <span class="badge badge-navy">記録件数：${planRecords.length}件</span>
+              <div>
+                <span class="badge badge-gold">${escapeHtml(selectedPlan.genre)}</span>
+                <span class="badge badge-navy">記録件数：${planRecords.length}件</span>
+              </div>
+              <button type="button" class="btn-sm" onclick="openQuickEditSelectorTitleModal('${selectedPlan.id}', 'analyze')">
+                ✎ 選択タイトルを編集
+              </button>
             </div>
-            <h3 class="card-title" style="margin-top:8px;">${escapeHtml(selectedPlan.hypothesisText)}</h3>
+            <div class="form-hint" style="margin-top:6px;color:var(--navy);font-weight:700;">
+              表示タイトル：${escapeHtml(getPlanSelectorTitle(selectedPlan))}
+            </div>
+            <h3 class="card-title" style="margin-top:4px;">${escapeHtml(selectedPlan.hypothesisText)}</h3>
             <div class="inline-kv">
               <span><strong>目標：</strong>${escapeHtml(selectedPlan.goalQuantitative)}</span>
               <span><strong>期間：</strong>${escapeHtml(selectedPlan.startDate || '未定')} 〜 ${escapeHtml(selectedPlan.goalDate)}</span>
@@ -2878,6 +3069,8 @@
         milestoneUpdates: {}
       });
 
+      const plan = appData.plans.find(p => p.id === planId);
+      touchPlanUpdatedAt(plan);
       persistAndRender();
       showToast('記録を追加し、グラフを更新しました');
     }
@@ -3130,18 +3323,24 @@
        5. 自己取説ページの構築
        ========================================================================= */
     function getAchievedPlans() {
-      return appData.plans.filter(p => p.achievementStatus === '達成（実証完了）');
+      return sortPlansByNewest(appData.plans.filter(p => p.achievementStatus === '達成（実証完了）'));
     }
 
     function renderBuildView() {
       const achievedPlans = getAchievedPlans();
-      const selectedPlan = achievedPlans.find(p => p.id === uiState.selectedPlanIdForBuild)
+      const searchablePlans = filterPlansBySearch(achievedPlans, uiState.buildSearchQuery);
+
+      const selectedPlan = searchablePlans.find(p => p.id === uiState.selectedPlanIdForBuild)
+        || achievedPlans.find(p => p.id === uiState.selectedPlanIdForBuild)
+        || searchablePlans[0]
         || achievedPlans[0]
         || null;
 
       if (selectedPlan) {
         uiState.selectedPlanIdForBuild = selectedPlan.id;
       }
+
+      const selectOptionsList = searchablePlans.length > 0 ? searchablePlans : achievedPlans;
 
       const existingTreatise = selectedPlan
         ? appData.treatises.find(t => t.planId === selectedPlan.id)
@@ -3183,22 +3382,32 @@
         </div>
 
         <div class="manuscript-card">
-          <div class="form-group" style="margin-bottom:0;">
-            <label class="form-label" for="build-plan-select">達成済みの実証計画を選択（${achievedPlans.length}件）</label>
-            ${achievedPlans.length === 0 ? `
-              <div class="empty-state">
-                達成区分が「達成（実証完了）」の計画がまだありません。<br/>「2. 実証計画」または「3. 実証記録」で達成区分を「達成（実証完了）」にしてください。
+          ${achievedPlans.length === 0 ? `
+            <div class="empty-state">
+              達成区分が「達成（実証完了）」の計画がまだありません。<br/>「2. 実証計画」または「3. 実証記録」で達成区分を「達成（実証完了）」にしてください。
+            </div>
+          ` : `
+            <div class="search-pair">
+              <div>
+                <label class="form-label" for="build-plan-search">達成済み仮説を検索（更新が新しい順・${searchablePlans.length}/${achievedPlans.length}件）</label>
+                <div style="display:flex;gap:6px;">
+                  <input type="search" id="build-plan-search" value="${escapeHtml(uiState.buildSearchQuery)}" placeholder="タイトル・仮説文で絞り込み..." oninput="uiState.buildSearchQuery = this.value; render();" />
+                  ${uiState.buildSearchQuery ? `<button type="button" class="btn-sm" onclick="uiState.buildSearchQuery = ''; render();">クリア</button>` : ''}
+                </div>
               </div>
-            ` : `
-              <select id="build-plan-select" onchange="uiState.selectedPlanIdForBuild = this.value; render();">
-                ${achievedPlans.map(p => `
-                  <option value="${p.id}" ${selectedPlan && p.id === selectedPlan.id ? 'selected' : ''}>
-                    [${escapeHtml(p.genre)}] ${escapeHtml(p.draftTitle || p.hypothesisText)}
-                  </option>
-                `).join('')}
-              </select>
-            `}
-          </div>
+
+              <div>
+                <label class="form-label" for="build-plan-select">達成済みの実証計画を選択</label>
+                <select id="build-plan-select" onchange="uiState.selectedPlanIdForBuild = this.value; render();">
+                  ${selectOptionsList.map(p => `
+                    <option value="${p.id}" ${selectedPlan && p.id === selectedPlan.id ? 'selected' : ''}>
+                      【${escapeHtml(getPlanSelectorTitle(p))}】 [${escapeHtml(p.genre)}] ${escapeHtml(p.draftTitle || p.hypothesisText)}
+                    </option>
+                  `).join('')}
+                </select>
+              </div>
+            </div>
+          `}
         </div>
 
         ${selectedPlan ? `
@@ -3296,6 +3505,7 @@
         return;
       }
 
+      const nowStamp = getNowLocalDatetime();
       const idx = appData.treatises.findIndex(t => t.planId === planId);
       const item = {
         planId,
@@ -3308,7 +3518,7 @@
         publishStatus,
         visible,
         order: idx >= 0 ? appData.treatises[idx].order : appData.treatises.length,
-        updatedAt: getNowLocalDatetime()
+        updatedAt: nowStamp
       };
 
       if (idx >= 0) {
@@ -3317,6 +3527,7 @@
         appData.treatises.push(item);
       }
 
+      touchPlanUpdatedAt(plan);
       persistAndRender();
       showToast('自己取説ページを保存しました');
     }
