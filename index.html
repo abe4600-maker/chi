@@ -168,6 +168,11 @@
       transform: scale(0.97);
     }
 
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
     .btn-sm {
       min-height: 32px;
       padding: 5px 9px;
@@ -192,6 +197,12 @@
       background: var(--crimson-soft);
       color: var(--crimson);
       border-color: rgba(139, 38, 53, 0.4);
+    }
+
+    .btn-sage {
+      background: var(--sage-soft);
+      color: var(--sage);
+      border-color: rgba(58, 90, 64, 0.4);
     }
 
     .stage-strip {
@@ -480,7 +491,7 @@
       display: flex;
       flex-wrap: wrap;
       gap: 4px 10px;
-      margin-top: 4px;
+      margin-top: 2px;
       color: #D6CBB8;
     }
 
@@ -548,7 +559,7 @@
       padding-top: 16px;
       border-top: 1.5px solid var(--border-ink);
       display: flex;
-      gap: 10px;
+      gap: 8px;
       flex-wrap: wrap;
     }
 
@@ -827,9 +838,12 @@
       selectedPlanIdForRecord: null,
       selectedPlanIdForAnalyze: null,
       selectedPlanIdForBuild: null,
+      buildMode: 'PLAN', // 'PLAN' | 'STANDALONE_NEW' | 'STANDALONE_EDIT'
+      editingTreatiseId: null,
       publishFilterGenre: 'ALL',
       publishSortMode: 'MANUAL',
-      selectedTreatisePlanId: null
+      publishShowHidden: false,
+      selectedTreatiseKey: null
     };
 
     function getNowLocalDatetime() {
@@ -869,6 +883,35 @@
       showToast._timer = setTimeout(() => {
         el.classList.remove('show');
       }, 2600);
+    }
+
+    function getTreatiseKey(t) {
+      if (!t) return '';
+      return t.id || t.planId || '';
+    }
+
+    function findTreatiseByKey(key) {
+      if (!key) return null;
+      return appData.treatises.find(t => getTreatiseKey(t) === key) || null;
+    }
+
+    function normalizeTreatise(t, idx = 0) {
+      return {
+        ...t,
+        id: t.id || t.planId || uid('trt'),
+        planId: t.planId || '',
+        sourcePlanIds: Array.isArray(t.sourcePlanIds)
+          ? t.sourcePlanIds
+          : (t.planId ? [t.planId] : []),
+        mergedFromIds: Array.isArray(t.mergedFromIds) ? t.mergedFromIds : [],
+        isStandalone: Boolean(t.isStandalone || !t.planId),
+        isMerged: Boolean(t.isMerged),
+        selectedCharts: Array.isArray(t.selectedCharts) ? t.selectedCharts : [],
+        publishStatus: t.publishStatus || '公開（発表済み）',
+        visible: t.visible !== undefined ? Boolean(t.visible) : true,
+        order: t.order !== undefined ? t.order : idx,
+        updatedAt: t.updatedAt || getNowLocalDatetime()
+      };
     }
 
     function getPlanSelectorTitle(plan) {
@@ -1106,19 +1149,20 @@
           }
         ],
         treatises: [
-          {
+          normalizeTreatise({
+            id: plan1Id,
             planId: plan1Id,
             title: '夜半の画面を閉じ、暁の集中を拓く',
             genre: '生活習慣',
             hypothesis: '就寝90分前以降は画面を閉じ、紙の本か星図・静かな音に切り替えると、深い休息と朝の集中時間が伸びるのではないか。',
-            experimentSummary: '就寝90分前のデジタル断ちを複数日実施。同一日の記録は合算して推移を観測し、深夜スマホ利用時間（横軸B）と集中時間（縦軸A）の相関と近似直線を分析した。',
+            experimentSummary: '就寝90分前のデジタル断ちを複数日実施。同一日の記録は合算して推移を観測し、深夜スマホ利用時間（横軸B）と集中時間（縦軸A）の相関と近似曲線を分析した。',
             selectedCharts: ['line', 'bar'],
             conclusion: '就寝90分前の遮断は意志力ではなく「端末を手の届かない位置に置く物理的配置」で再現性が高まる。夜の静寂が翌朝の視界を澄ませる。',
             publishStatus: '公開（発表済み）',
             visible: true,
             order: 0,
             updatedAt: nowDt
-          }
+          }, 0)
         ]
       };
     }
@@ -1139,13 +1183,16 @@
               updatedAt: p.updatedAt || p.createdAt || getNowLocalDatetime()
             }))
           : [];
+        const treatises = Array.isArray(parsed.treatises)
+          ? parsed.treatises.map((t, idx) => normalizeTreatise(t, idx))
+          : [];
         return {
           categories: Array.isArray(parsed.categories) ? parsed.categories : [],
           genres: Array.isArray(parsed.genres) ? parsed.genres : [],
           observations: Array.isArray(parsed.observations) ? parsed.observations : [],
           plans,
           records: Array.isArray(parsed.records) ? parsed.records : [],
-          treatises: Array.isArray(parsed.treatises) ? parsed.treatises : []
+          treatises
         };
       } catch (err) {
         console.error('データ読み込みエラー:', err);
@@ -1176,7 +1223,9 @@
       uiState.selectedPlanIdForRecord = null;
       uiState.selectedPlanIdForAnalyze = null;
       uiState.selectedPlanIdForBuild = null;
-      uiState.selectedTreatisePlanId = null;
+      uiState.selectedTreatiseKey = null;
+      uiState.buildMode = 'PLAN';
+      uiState.editingTreatiseId = null;
       persistAndRender();
       showToast('サンプルデータを読み込みました');
     }
@@ -1191,6 +1240,9 @@
         records: [],
         treatises: []
       };
+      uiState.selectedTreatiseKey = null;
+      uiState.buildMode = 'PLAN';
+      uiState.editingTreatiseId = null;
       persistAndRender();
       showToast('全トランザクションデータを初期化しました');
     }
@@ -1198,7 +1250,7 @@
     function switchView(viewName) {
       uiState.view = viewName;
       if (viewName !== 'publish') {
-        uiState.selectedTreatisePlanId = null;
+        uiState.selectedTreatiseKey = null;
       }
       render();
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1505,7 +1557,9 @@
               updatedAt: p.updatedAt || p.createdAt || getNowLocalDatetime()
             })),
             records: Array.isArray(source.records) ? source.records : [],
-            treatises: Array.isArray(source.treatises) ? source.treatises : []
+            treatises: Array.isArray(source.treatises)
+              ? source.treatises.map((t, idx) => normalizeTreatise(t, idx))
+              : []
           };
           saveData(appData);
           closeModal();
@@ -1803,7 +1857,7 @@
     }
 
     /* =========================================================================
-       2. 登録した仮説の実証計画の作成
+       2. 登録した仮説の実証計画の作成（達成済み仮説の削除も対応）
        ========================================================================= */
     let planDraftMilestones = [];
 
@@ -2068,7 +2122,9 @@
               </div>
               <div class="row-actions">
                 <button type="button" class="btn-sm" onclick="editPlan('${p.id}')">✎ タイトル・計画を編集</button>
-                <button type="button" class="btn-sm btn-crimson" onclick="deletePlan('${p.id}')">🗑 削除</button>
+                <button type="button" class="btn-sm btn-crimson" onclick="deletePlan('${p.id}')">
+                  🗑 ${p.achievementStatus === '達成（実証完了）' ? '達成済み仮説を削除' : '削除'}
+                </button>
               </div>
             </div>
           `).join('')}
@@ -2242,16 +2298,17 @@
           : overview;
 
         if (existingTreatiseIdx >= 0) {
-          appData.treatises[existingTreatiseIdx] = {
+          appData.treatises[existingTreatiseIdx] = normalizeTreatise({
             ...appData.treatises[existingTreatiseIdx],
             title: finalTitle,
             genre,
             hypothesis: hypothesisText,
             conclusion: finalConclusion,
             updatedAt: nowStamp
-          };
+          }, existingTreatiseIdx);
         } else {
-          appData.treatises.push({
+          appData.treatises.push(normalizeTreatise({
+            id: planId,
             planId,
             title: finalTitle,
             genre,
@@ -2263,7 +2320,7 @@
             visible: true,
             order: appData.treatises.length,
             updatedAt: nowStamp
-          });
+          }, appData.treatises.length));
         }
       }
 
@@ -2291,14 +2348,87 @@
       render();
     }
 
+    /**
+     * 仮説（実証計画）の削除
+     * 達成済みの仮説を削除するときは、関連する自己取説を同時に削除するか／単独取説として残すか選べる
+     */
     function deletePlan(planId) {
-      if (!confirm('この実証計画と関連する記録・自己取説を削除しますか？')) return;
+      const plan = appData.plans.find(p => p.id === planId);
+      if (!plan) return;
+      const linkedTreatise = appData.treatises.find(t => t.planId === planId);
+      const isAchieved = plan.achievementStatus === '達成（実証完了）';
+
+      if (linkedTreatise) {
+        const panel = document.getElementById('modal-panel');
+        panel.innerHTML = `
+          <div class="card-header-row">
+            <div>
+              <h3 class="card-title">${isAchieved ? '達成した仮説の削除確認' : '実証計画の削除確認'}</h3>
+              <div class="card-meta">関連する自己取説「${escapeHtml(linkedTreatise.title)}」が存在します</div>
+            </div>
+            <button type="button" class="btn-sm" onclick="closeModal()">✕ 閉じる</button>
+          </div>
+          <div class="manuscript-card">
+            <p style="margin-top:0;font-size:13px;">
+              <strong>対象仮説：</strong>${escapeHtml(plan.hypothesisText)}
+            </p>
+            <p class="form-hint" style="margin-bottom:12px;">
+              この仮説（実証計画）と紐づく実験ログを削除します。作成済みの自己取説の扱いを選択してください。
+            </p>
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              <button type="button" class="btn-crimson" onclick="executeDeletePlan('${planId}', true)">
+                🗑 仮説・記録・関連する自己取説をすべて削除する
+              </button>
+              <button type="button" class="btn-gold" onclick="executeDeletePlan('${planId}', false)">
+                📜 仮説と記録のみ削除し、自己取説は独立記事として残す
+              </button>
+              <button type="button" onclick="closeModal()">
+                キャンセル
+              </button>
+            </div>
+          </div>
+        `;
+        openModal();
+        return;
+      }
+
+      const confirmMsg = isAchieved
+        ? 'この「達成した仮説」と関連する実証記録を削除しますか？'
+        : 'この実証計画と関連する実証記録を削除しますか？';
+      if (!confirm(confirmMsg)) return;
+      executeDeletePlan(planId, true);
+    }
+
+    function executeDeletePlan(planId, deleteLinkedTreatise) {
       appData.plans = appData.plans.filter(p => p.id !== planId);
       appData.records = appData.records.filter(r => r.planId !== planId);
-      appData.treatises = appData.treatises.filter(t => t.planId !== planId);
+
+      if (deleteLinkedTreatise) {
+        appData.treatises = appData.treatises.filter(t => t.planId !== planId);
+      } else {
+        appData.treatises = appData.treatises.map(t => {
+          if (t.planId === planId) {
+            return {
+              ...t,
+              id: t.id || uid('trt'),
+              planId: '',
+              isStandalone: true,
+              selectedCharts: [],
+              updatedAt: getNowLocalDatetime()
+            };
+          }
+          return t;
+        });
+      }
+
       if (uiState._editingPlanId === planId) uiState._editingPlanId = null;
+      if (uiState.selectedPlanIdForRecord === planId) uiState.selectedPlanIdForRecord = null;
+      if (uiState.selectedPlanIdForAnalyze === planId) uiState.selectedPlanIdForAnalyze = null;
+      if (uiState.selectedPlanIdForBuild === planId) uiState.selectedPlanIdForBuild = null;
+
+      closeModal();
       persistAndRender();
-      showToast('実証計画を削除しました');
+      showToast('仮説（実証計画）を削除しました');
     }
 
     function openQuickEditSelectorTitleModal(planId, returnView = 'record') {
@@ -2444,9 +2574,16 @@
                 <span class="badge badge-gold">${escapeHtml(currentPlan.genre)}</span>
                 <span class="badge ${isCurrentAchieved ? 'badge-sage' : 'badge-navy'}">${escapeHtml(currentPlan.achievementStatus)}</span>
               </div>
-              <button type="button" class="btn-sm" onclick="openQuickEditSelectorTitleModal('${currentPlan.id}', 'record')">
-                ✎ 選択タイトルを編集
-              </button>
+              <div style="display:flex;gap:4px;flex-wrap:wrap;">
+                <button type="button" class="btn-sm" onclick="openQuickEditSelectorTitleModal('${currentPlan.id}', 'record')">
+                  ✎ 選択タイトルを編集
+                </button>
+                ${isCurrentAchieved ? `
+                  <button type="button" class="btn-sm btn-crimson" onclick="deletePlan('${currentPlan.id}')">
+                    🗑 達成済み仮説を削除
+                  </button>
+                ` : ''}
+              </div>
             </div>
             <div class="form-hint" style="margin-top:6px;color:var(--navy);font-weight:700;">
               表示タイトル：${escapeHtml(getPlanSelectorTitle(currentPlan))}
@@ -2680,7 +2817,8 @@
         appData.treatises[tIdx].conclusion = conclusion;
         appData.treatises[tIdx].updatedAt = nowStamp;
       } else {
-        appData.treatises.push({
+        appData.treatises.push(normalizeTreatise({
+          id: planId,
           planId,
           title,
           genre: plan.genre,
@@ -2692,7 +2830,7 @@
           visible: true,
           order: appData.treatises.length,
           updatedAt: nowStamp
-        });
+        }, appData.treatises.length));
       }
 
       persistAndRender();
@@ -2835,7 +2973,7 @@
     }
 
     /* =========================================================================
-       4. 分析ページ（同一日付加算の折れ線 ＋ A縦軸/B横軸の相関図＋近似曲線・近似値）
+       4. 分析ページ（相関図の近似式表示を削除・近似曲線＆近似値リストは表示）
        ========================================================================= */
     function computeLinearRegression(points) {
       if (!Array.isArray(points) || points.length < 2) return null;
@@ -2873,9 +3011,6 @@
     }
 
     function renderRegressionSummaryHtml(plan, records) {
-      const cfg = plan.chartConfig || {};
-      const labelA = cfg.barLabelA || 'A数値（縦軸）';
-      const labelB = cfg.barLabelB || 'B数値（横軸）';
       const points = records
         .filter(r =>
           r.barA !== undefined && r.barA !== null && r.barA !== '' &&
@@ -2904,9 +3039,6 @@
         `;
       }
 
-      const sign = reg.intercept >= 0 ? '+' : '-';
-      const formulaText = `近似式：${labelA} = ${roundNum(reg.slope, 3)} × (${labelB}) ${sign} ${roundNum(Math.abs(reg.intercept), 3)}（決定係数 R² = ${roundNum(reg.r2, 3)}）`;
-
       const sortedPoints = [...points].sort((a, b) => a.x - b.x);
       const approxItems = sortedPoints.map(pt => {
         const approxY = roundNum(reg.predict(pt.x), 2);
@@ -2915,7 +3047,6 @@
 
       return `
         <div class="regression-summary">
-          <div class="regression-formula">${escapeHtml(formulaText)}</div>
           <div class="approx-list">
             ${approxItems.join(' ／ ')}
           </div>
@@ -3077,13 +3208,10 @@
 
     /**
      * Chart.js 描画ヘルパー
-     * - line: 同一日付（date）の推移数値（lineValue）を加算して折れ線表示
-     * - bar: 縦軸（Y軸）をA数値（barA）、横軸（X軸）をB数値（barB）とした相関図（scatter）＋近似曲線・近似値
-     * - pie: A〜D割合ドーナツグラフ
      */
     function buildChartInstance(canvasId, type, plan, records, darkTheme = true) {
       const canvas = document.getElementById(canvasId);
-      if (!canvas || typeof Chart === 'undefined') return null;
+      if (!canvas || typeof Chart === 'undefined' || !plan) return null;
 
       const cfg = plan.chartConfig || {};
       const textColor = darkTheme ? '#EAE0D5' : '#2C221E';
@@ -3320,13 +3448,260 @@
     }
 
     /* =========================================================================
-       5. 自己取説ページの構築
+       5. 自己取説ページの構築（新規直接登録・編集・削除・複数取説の合体対応）
        ========================================================================= */
     function getAchievedPlans() {
       return sortPlansByNewest(appData.plans.filter(p => p.achievementStatus === '達成（実証完了）'));
     }
 
+    function startNewStandaloneTreatise() {
+      uiState.buildMode = 'STANDALONE_NEW';
+      uiState.editingTreatiseId = null;
+      uiState.view = 'build';
+      render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function editTreatiseByKey(key) {
+      const treatise = findTreatiseByKey(key);
+      if (!treatise) return;
+      uiState.selectedTreatiseKey = null;
+
+      if (treatise.planId && !treatise.isStandalone && !treatise.isMerged) {
+        uiState.buildMode = 'PLAN';
+        uiState.selectedPlanIdForBuild = treatise.planId;
+        uiState.editingTreatiseId = null;
+      } else {
+        uiState.buildMode = 'STANDALONE_EDIT';
+        uiState.editingTreatiseId = getTreatiseKey(treatise);
+      }
+      uiState.view = 'build';
+      render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function deleteTreatiseByKey(key) {
+      const treatise = findTreatiseByKey(key);
+      if (!treatise) return;
+      if (!confirm(`自己取説「${treatise.title}」を削除しますか？\n（元の実証計画・実験記録は削除されずに残ります）`)) return;
+
+      appData.treatises = appData.treatises.filter(t => getTreatiseKey(t) !== key);
+      if (uiState.selectedTreatiseKey === key) {
+        uiState.selectedTreatiseKey = null;
+      }
+      if (uiState.editingTreatiseId === key) {
+        uiState.editingTreatiseId = null;
+        uiState.buildMode = 'PLAN';
+      }
+      persistAndRender();
+      showToast('自己取説を削除しました');
+    }
+
     function renderBuildView() {
+      const isStandaloneForm = uiState.buildMode === 'STANDALONE_NEW' || uiState.buildMode === 'STANDALONE_EDIT';
+
+      return `
+        <div class="section-banner">
+          <h2>5. 自己取説ページの構築</h2>
+          <p>達成済みの仮説からの編纂、取説の直接新規登録、複数取説の合体・編集・削除を行います。</p>
+        </div>
+
+        <div class="manuscript-card">
+          <div class="card-header-row">
+            <h3 class="card-title">作成モード・クイック操作</h3>
+            <span class="badge badge-navy">登録済み取説 ${appData.treatises.length}件</span>
+          </div>
+          <div class="row-actions" style="margin-top:0;">
+            <button type="button" class="btn-sm ${!isStandaloneForm ? 'btn-primary' : ''}" onclick="uiState.buildMode = 'PLAN'; uiState.editingTreatiseId = null; render();">
+              📐 達成済み仮説から構築
+            </button>
+            <button type="button" class="btn-sm ${uiState.buildMode === 'STANDALONE_NEW' ? 'btn-primary' : 'btn-gold'}" onclick="startNewStandaloneTreatise()">
+              ＋ 取説から新規登録
+            </button>
+            <button type="button" class="btn-sm btn-sage" onclick="openMergeTreatisesModal()" ${appData.treatises.length < 2 ? 'disabled' : ''}>
+              🔗 複数の自己取説を合体
+            </button>
+          </div>
+        </div>
+
+        ${isStandaloneForm ? renderStandaloneTreatiseForm() : renderPlanLinkedTreatiseForm()}
+
+        ${renderAllTreatisesManageList()}
+      `;
+    }
+
+    function renderStandaloneTreatiseForm() {
+      const isEdit = uiState.buildMode === 'STANDALONE_EDIT';
+      const target = isEdit ? findTreatiseByKey(uiState.editingTreatiseId) : null;
+
+      if (isEdit && !target) {
+        uiState.buildMode = 'STANDALONE_NEW';
+        uiState.editingTreatiseId = null;
+      }
+
+      const defaultGenre = target ? target.genre : (appData.genres[0] || '未分類');
+      const genreOptions = appData.genres.includes(defaultGenre)
+        ? appData.genres
+        : [defaultGenre, ...appData.genres];
+
+      const titleVal = target ? target.title : '';
+      const hypothesisVal = target ? target.hypothesis : '';
+      const summaryVal = target ? target.experimentSummary : '';
+      const conclusionVal = target ? target.conclusion : '';
+      const publishStatusVal = target ? target.publishStatus : '公開（発表済み）';
+      const visibleVal = target ? Boolean(target.visible) : true;
+      const selectedCharts = target ? (target.selectedCharts || []) : [];
+
+      const sourcePlanIds = target && Array.isArray(target.sourcePlanIds) ? target.sourcePlanIds : [];
+      const availableChartTypes = Array.from(new Set(
+        sourcePlanIds.flatMap(pid => {
+          const p = appData.plans.find(pl => pl.id === pid);
+          return p ? (p.chartTypes || []) : [];
+        })
+      ));
+
+      return `
+        <form class="manuscript-card" style="border-color:var(--gold);" onsubmit="saveStandaloneTreatise(event)">
+          <div class="card-header-row">
+            <div>
+              <h3 class="card-title">${target ? '自己取説の編集（直接／合体手稿）' : '新規で自己取説を直接登録'}</h3>
+              <div class="card-meta">${target && target.isMerged ? '複数の自己取説から合体された手稿です' : '実証計画を介さずに独立した自己取説を作成できます'}</div>
+            </div>
+            ${target ? `<button type="button" class="btn-sm" onclick="startNewStandaloneTreatise()">新規入力へ</button>` : ''}
+          </div>
+
+          <div class="grid-2">
+            <div class="form-group">
+              <label class="form-label" for="sa-genre">ジャンル</label>
+              <select id="sa-genre">
+                ${genreOptions.map(g => `<option value="${escapeHtml(g)}" ${g === defaultGenre ? 'selected' : ''}>${escapeHtml(g)}</option>`).join('')}
+              </select>
+              <div class="quick-add-inline">
+                <input type="text" id="sa-inline-genre" placeholder="任意ジャンル追加" />
+                <button type="button" class="btn-sm" onclick="inlineAddOption('genres', 'sa-inline-genre', 'sa-genre')">+追加</button>
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="sa-publish-status">発表区分</label>
+              <select id="sa-publish-status">
+                ${PUBLISH_STATUSES.map(ps => `<option value="${escapeHtml(ps)}" ${ps === publishStatusVal ? 'selected' : ''}>${escapeHtml(ps)}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="sa-title">自己取説のタイトル</label>
+            <input type="text" id="sa-title" value="${escapeHtml(titleVal)}" placeholder="例：判断疲れを防ぐ午後の小休止プロトコル" required />
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="sa-hypothesis">前提・仮説・背景（任意）</label>
+            <textarea id="sa-hypothesis" placeholder="なぜこのルールが必要になったのか、背景や前提となる仮説を記述">${escapeHtml(hypothesisVal)}</textarea>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="sa-summary">根拠・体験・観測結果</label>
+            <textarea id="sa-summary" style="min-height:110px;" placeholder="これまでの実体験や観測から分かった事実・具体的な手順" required>${escapeHtml(summaryVal)}</textarea>
+          </div>
+
+          ${availableChartTypes.length > 0 ? `
+            <div class="form-group">
+              <label class="form-label">ページに表示するグラフの選択（合体元の観測データ）</label>
+              ${availableChartTypes.map(t => `
+                <label class="checkbox-card">
+                  <input type="checkbox" class="sa-chart-cb" value="${t}" ${selectedCharts.includes(t) ? 'checked' : ''} />
+                  <span>${escapeHtml(CHART_TYPES[t] ? CHART_TYPES[t].label : t)}</span>
+                </label>
+              `).join('')}
+            </div>
+          ` : ''}
+
+          <div class="form-group">
+            <label class="form-label" for="sa-conclusion">結論・自己取扱ルール（最も重要な指針）</label>
+            <textarea id="sa-conclusion" placeholder="自分自身を扱うための確かな結論・原則を記述してください" required>${escapeHtml(conclusionVal)}</textarea>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="sa-visible">表示設定（6. 自己取説一覧）</label>
+            <select id="sa-visible">
+              <option value="true" ${visibleVal ? 'selected' : ''}>表示する</option>
+              <option value="false" ${!visibleVal ? 'selected' : ''}>非表示にする</option>
+            </select>
+          </div>
+
+          <button type="submit" class="btn-primary" style="width:100%;">
+            📜 ${target ? '自己取説を更新する' : '新しい自己取説を登録する'}
+          </button>
+        </form>
+      `;
+    }
+
+    function saveStandaloneTreatise(e) {
+      e.preventDefault();
+      const genre = document.getElementById('sa-genre').value;
+      const publishStatus = document.getElementById('sa-publish-status').value;
+      const title = document.getElementById('sa-title').value.trim();
+      const hypothesis = document.getElementById('sa-hypothesis').value.trim();
+      const experimentSummary = document.getElementById('sa-summary').value.trim();
+      const conclusion = document.getElementById('sa-conclusion').value.trim();
+      const visible = document.getElementById('sa-visible').value === 'true';
+
+      if (!title || !conclusion) {
+        showToast('タイトルと結論を入力してください');
+        return;
+      }
+
+      const nowStamp = getNowLocalDatetime();
+      const isEdit = uiState.buildMode === 'STANDALONE_EDIT' && uiState.editingTreatiseId;
+      const existing = isEdit ? findTreatiseByKey(uiState.editingTreatiseId) : null;
+      const chartCheckboxes = document.querySelectorAll('.sa-chart-cb');
+      const selectedCharts = chartCheckboxes.length > 0
+        ? Array.from(chartCheckboxes).filter(cb => cb.checked).map(cb => cb.value)
+        : (existing ? (existing.selectedCharts || []) : []);
+
+      if (existing) {
+        const idx = appData.treatises.findIndex(t => getTreatiseKey(t) === getTreatiseKey(existing));
+        appData.treatises[idx] = normalizeTreatise({
+          ...existing,
+          title,
+          genre,
+          hypothesis,
+          experimentSummary,
+          selectedCharts,
+          conclusion,
+          publishStatus,
+          visible,
+          updatedAt: nowStamp
+        }, idx);
+        uiState.editingTreatiseId = null;
+        uiState.buildMode = 'STANDALONE_NEW';
+        persistAndRender();
+        showToast('自己取説を更新しました');
+      } else {
+        const newId = uid('trt');
+        appData.treatises.push(normalizeTreatise({
+          id: newId,
+          planId: '',
+          sourcePlanIds: [],
+          isStandalone: true,
+          isMerged: false,
+          title,
+          genre,
+          hypothesis,
+          experimentSummary,
+          selectedCharts: [],
+          conclusion,
+          publishStatus,
+          visible,
+          order: appData.treatises.length,
+          updatedAt: nowStamp
+        }, appData.treatises.length));
+        persistAndRender();
+        showToast('新しい自己取説を登録しました');
+      }
+    }
+
+    function renderPlanLinkedTreatiseForm() {
       const achievedPlans = getAchievedPlans();
       const searchablePlans = filterPlansBySearch(achievedPlans, uiState.buildSearchQuery);
 
@@ -3376,15 +3751,11 @@
       const visibleVal = existingTreatise ? Boolean(existingTreatise.visible) : true;
 
       return `
-        <div class="section-banner">
-          <h2>5. 自己取説ページの構築</h2>
-          <p>達成区分が「達成（実証完了）」の仮説から、学術論文・古文書風の自己取説を編纂します。</p>
-        </div>
-
         <div class="manuscript-card">
           ${achievedPlans.length === 0 ? `
             <div class="empty-state">
-              達成区分が「達成（実証完了）」の計画がまだありません。<br/>「2. 実証計画」または「3. 実証記録」で達成区分を「達成（実証完了）」にしてください。
+              達成区分が「達成（実証完了）」の計画がまだありません。<br/>
+              上の「＋ 取説から新規登録」から直接作成するか、「2. 実証計画」「3. 実証記録」で達成区分を「達成（実証完了）」にしてください。
             </div>
           ` : `
             <div class="search-pair">
@@ -3413,8 +3784,13 @@
         ${selectedPlan ? `
           <form class="manuscript-card" onsubmit="saveTreatiseBuild(event, '${selectedPlan.id}')">
             <div class="card-header-row">
-              <h3 class="card-title">自己取説ページの編集・構築</h3>
-              <span class="badge badge-gold">${escapeHtml(selectedPlan.genre)}</span>
+              <h3 class="card-title">達成済み仮説からの自己取説構築</h3>
+              <div style="display:flex;gap:4px;align-items:center;">
+                <span class="badge badge-gold">${escapeHtml(selectedPlan.genre)}</span>
+                <button type="button" class="btn-sm btn-crimson" onclick="deletePlan('${selectedPlan.id}')">
+                  🗑 達成済み仮説を削除
+                </button>
+              </div>
             </div>
 
             <div class="form-group">
@@ -3478,6 +3854,247 @@
       `;
     }
 
+    function renderAllTreatisesManageList() {
+      const ordered = [...appData.treatises].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+      return `
+        <div class="manuscript-card">
+          <div class="card-header-row">
+            <div>
+              <h3 class="card-title">登録済みの自己取説・全一覧（${ordered.length}件）</h3>
+              <div class="card-meta">下書き・非表示・合体版を含むすべての取説の編集・削除・表示切替ができます</div>
+            </div>
+            <button type="button" class="btn-sm btn-sage" onclick="openMergeTreatisesModal()" ${ordered.length < 2 ? 'disabled' : ''}>
+              🔗 合体する
+            </button>
+          </div>
+
+          ${ordered.length === 0 ? `
+            <div class="empty-state">登録済みの自己取説はまだありません。</div>
+          ` : ordered.map(t => {
+            const key = getTreatiseKey(t);
+            return `
+              <div class="milestone-item">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <div>
+                    <span class="badge badge-gold">${escapeHtml(t.genre)}</span>
+                    <span class="badge badge-crimson">${escapeHtml(t.publishStatus)}</span>
+                    ${t.isMerged ? `<span class="badge badge-sage">🔗 合体取説</span>` : ''}
+                    ${t.isStandalone && !t.isMerged ? `<span class="badge badge-navy">直接登録</span>` : ''}
+                    ${!t.visible ? `<span class="badge" style="background:#E5DDD3;color:var(--ink-muted);">非表示中</span>` : ''}
+                  </div>
+                  <span style="font-size:11px;color:var(--ink-muted);">${escapeHtml(formatDatetime(t.updatedAt))}</span>
+                </div>
+                <div style="font-weight:700;margin-top:6px;color:var(--navy);">📜 ${escapeHtml(t.title)}</div>
+                <div class="form-hint" style="color:var(--ink-secondary);margin-top:3px;">${escapeHtml(t.conclusion)}</div>
+                <div class="row-actions">
+                  <button type="button" class="btn-sm" onclick="editTreatiseByKey('${escapeHtml(key)}')">✎ 編集</button>
+                  <button type="button" class="btn-sm" onclick="toggleTreatiseVisibility('${escapeHtml(key)}')">
+                    ${t.visible ? '🙈 非表示にする' : '👁 表示に戻す'}
+                  </button>
+                  <button type="button" class="btn-sm btn-crimson" onclick="deleteTreatiseByKey('${escapeHtml(key)}')">🗑 削除</button>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    function toggleTreatiseVisibility(key) {
+      const idx = appData.treatises.findIndex(t => getTreatiseKey(t) === key);
+      if (idx === -1) return;
+      appData.treatises[idx].visible = !appData.treatises[idx].visible;
+      appData.treatises[idx].updatedAt = getNowLocalDatetime();
+      persistAndRender();
+      showToast(appData.treatises[idx].visible ? '自己取説を表示状態にしました' : '自己取説を非表示にしました');
+    }
+
+    /* =========================================================================
+       複数の自己取説を合体するモーダル・ロジック
+       ========================================================================= */
+    function openMergeTreatisesModal() {
+      if (appData.treatises.length < 2) {
+        showToast('合体するには2件以上の自己取説が必要です');
+        return;
+      }
+
+      const ordered = [...appData.treatises].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+      const defaultGenre = appData.genres[0] || ordered[0].genre || '未分類';
+      const genreOptions = appData.genres.includes(defaultGenre)
+        ? appData.genres
+        : [defaultGenre, ...appData.genres];
+
+      const panel = document.getElementById('modal-panel');
+      panel.innerHTML = `
+        <div class="card-header-row">
+          <div>
+            <h3 class="card-title">🔗 複数の自己取説を合体する</h3>
+            <div class="card-meta">2件以上の自己取説を選択して1つの統合手稿にまとめます（元の取説も保持されます）</div>
+          </div>
+          <button type="button" class="btn-sm" onclick="closeModal()">✕ 閉じる</button>
+        </div>
+
+        <form onsubmit="submitMergeTreatises(event)">
+          <div class="form-group">
+            <label class="form-label">1. 合体する自己取説を選択（2件以上）</label>
+            ${ordered.map(t => {
+              const key = getTreatiseKey(t);
+              return `
+                <label class="checkbox-card">
+                  <input type="checkbox" class="merge-treatise-cb" value="${escapeHtml(key)}" onchange="onMergeSelectionChange()" />
+                  <div style="min-width:0;flex:1;">
+                    <div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:2px;">
+                      <span class="badge badge-gold">${escapeHtml(t.genre)}</span>
+                      <span class="badge badge-navy">${escapeHtml(t.publishStatus)}</span>
+                      ${t.isMerged ? `<span class="badge badge-sage">合体済</span>` : ''}
+                    </div>
+                    <strong style="font-size:13px;color:var(--ink-primary);">${escapeHtml(t.title)}</strong>
+                    <div class="form-hint">${escapeHtml((t.conclusion || '').slice(0, 60))}${(t.conclusion || '').length > 60 ? '…' : ''}</div>
+                  </div>
+                </label>
+              `;
+            }).join('')}
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="merge-title">2. 合体後の自己取説タイトル</label>
+            <input type="text" id="merge-title" placeholder="選択すると仮タイトルが自動入力されます（自由に編集可）" required />
+          </div>
+
+          <div class="grid-2">
+            <div class="form-group">
+              <label class="form-label" for="merge-genre">ジャンル</label>
+              <select id="merge-genre">
+                ${genreOptions.map(g => `<option value="${escapeHtml(g)}">${escapeHtml(g)}</option>`).join('')}
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="merge-publish-status">発表区分</label>
+              <select id="merge-publish-status">
+                ${PUBLISH_STATUSES.map(ps => `<option value="${escapeHtml(ps)}" ${ps === '公開（発表済み）' ? 'selected' : ''}>${escapeHtml(ps)}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="merge-conclusion">3. 統合された結論・総括ルール（任意・空欄なら各結論を自動連結）</label>
+            <textarea id="merge-conclusion" placeholder="複数の知見を統合して導き出した上位ルールを記述できます（未入力の場合は選んだ取説の結論をすべて連結します）"></textarea>
+          </div>
+
+          <label class="checkbox-card" style="margin-bottom:14px;">
+            <input type="checkbox" id="merge-hide-originals" />
+            <div>
+              <strong>合体元の個別取説を「6. 自己取説一覧」で非表示にする</strong>
+              <div class="form-hint">一覧をスッキリさせたい場合にチェックしてください（削除はされずいつでも再表示できます）</div>
+            </div>
+          </label>
+
+          <button type="submit" class="btn-primary" style="width:100%;">
+            🔗 選択した自己取説を合体して保存する
+          </button>
+        </form>
+      `;
+      openModal();
+    }
+
+    function onMergeSelectionChange() {
+      const checkedKeys = Array.from(document.querySelectorAll('.merge-treatise-cb:checked')).map(cb => cb.value);
+      const selected = checkedKeys.map(k => findTreatiseByKey(k)).filter(Boolean);
+      const titleInput = document.getElementById('merge-title');
+      const genreSelect = document.getElementById('merge-genre');
+
+      if (selected.length > 0) {
+        if (titleInput && (!titleInput.value.trim() || titleInput.dataset.autoGenerated === 'true')) {
+          titleInput.value = `【統合手稿】${selected.map(s => s.title).join(' × ')}`;
+          titleInput.dataset.autoGenerated = 'true';
+        }
+        if (genreSelect && selected[0].genre) {
+          genreSelect.value = selected[0].genre;
+        }
+      }
+    }
+
+    function submitMergeTreatises(e) {
+      e.preventDefault();
+      const checkedKeys = Array.from(document.querySelectorAll('.merge-treatise-cb:checked')).map(cb => cb.value);
+      if (checkedKeys.length < 2) {
+        showToast('合体する自己取説を2件以上選択してください');
+        return;
+      }
+
+      const selected = checkedKeys.map(k => findTreatiseByKey(k)).filter(Boolean);
+      const title = document.getElementById('merge-title').value.trim();
+      const genre = document.getElementById('merge-genre').value;
+      const publishStatus = document.getElementById('merge-publish-status').value;
+      const customConclusion = document.getElementById('merge-conclusion').value.trim();
+      const hideOriginals = Boolean(document.getElementById('merge-hide-originals')?.checked);
+
+      if (!title) {
+        showToast('合体後のタイトルを入力してください');
+        return;
+      }
+
+      const mergedHypothesis = selected
+        .filter(s => s.hypothesis && s.hypothesis.trim() !== '')
+        .map((s, i) => `【${i + 1}. ${s.title}】\n${s.hypothesis}`)
+        .join('\n\n');
+
+      const mergedSummary = selected
+        .map((s, i) => `━━ 第${i + 1}項：${s.title}（${s.genre}） ━━\n${s.experimentSummary || '（記述なし）'}`)
+        .join('\n\n');
+
+      const mergedConclusion = customConclusion || selected
+        .map((s, i) => `・[${s.title}] ${s.conclusion}`)
+        .join('\n');
+
+      const sourcePlanIds = Array.from(new Set(
+        selected.flatMap(s => {
+          if (Array.isArray(s.sourcePlanIds) && s.sourcePlanIds.length > 0) return s.sourcePlanIds;
+          return s.planId ? [s.planId] : [];
+        })
+      ));
+
+      const mergedCharts = Array.from(new Set(
+        selected.flatMap(s => Array.isArray(s.selectedCharts) ? s.selectedCharts : [])
+      ));
+
+      const nowStamp = getNowLocalDatetime();
+      const mergedId = uid('trt_merge');
+
+      if (hideOriginals) {
+        selected.forEach(s => {
+          s.visible = false;
+          s.updatedAt = nowStamp;
+        });
+      }
+
+      const newTreatise = normalizeTreatise({
+        id: mergedId,
+        planId: '',
+        sourcePlanIds,
+        mergedFromIds: checkedKeys,
+        isStandalone: true,
+        isMerged: true,
+        title,
+        genre,
+        hypothesis: mergedHypothesis,
+        experimentSummary: mergedSummary,
+        selectedCharts: mergedCharts,
+        conclusion: mergedConclusion,
+        publishStatus,
+        visible: true,
+        order: appData.treatises.length,
+        updatedAt: nowStamp
+      }, appData.treatises.length);
+
+      appData.treatises.push(newTreatise);
+      uiState.selectedTreatiseKey = mergedId;
+      uiState.view = 'publish';
+      closeModal();
+      persistAndRender();
+      showToast(`${selected.length}件の自己取説を合体しました`);
+    }
+
     function insertRecordsIntoBuildSummary(planId) {
       const recs = appData.records.filter(r => r.planId === planId);
       const ta = document.getElementById('build-summary');
@@ -3507,8 +4124,12 @@
 
       const nowStamp = getNowLocalDatetime();
       const idx = appData.treatises.findIndex(t => t.planId === planId);
-      const item = {
+      const item = normalizeTreatise({
+        id: idx >= 0 ? (appData.treatises[idx].id || planId) : planId,
         planId,
+        sourcePlanIds: [planId],
+        isStandalone: false,
+        isMerged: false,
         title,
         genre: plan.genre,
         hypothesis,
@@ -3519,7 +4140,7 @@
         visible,
         order: idx >= 0 ? appData.treatises[idx].order : appData.treatises.length,
         updatedAt: nowStamp
-      };
+      }, idx >= 0 ? idx : appData.treatises.length);
 
       if (idx >= 0) {
         appData.treatises[idx] = item;
@@ -3533,10 +4154,10 @@
     }
 
     /* =========================================================================
-       6. 自己取説（実証発表・閲覧モード）
+       6. 自己取説（実証発表・閲覧・新規登録・編集・削除・合体）
        ========================================================================= */
     function getPublishedTreatises() {
-      const list = appData.treatises.filter(t => t.visible && t.publishStatus);
+      const list = appData.treatises.filter(t => (uiState.publishShowHidden || t.visible) && t.publishStatus);
 
       const genreFiltered = uiState.publishFilterGenre === 'ALL'
         ? list
@@ -3552,13 +4173,12 @@
     }
 
     function renderPublishView() {
-      if (uiState.selectedTreatisePlanId) {
-        const treatise = appData.treatises.find(t => t.planId === uiState.selectedTreatisePlanId);
-        const plan = appData.plans.find(p => p.id === uiState.selectedTreatisePlanId);
-        if (!treatise || !plan) {
-          uiState.selectedTreatisePlanId = null;
+      if (uiState.selectedTreatiseKey) {
+        const treatise = findTreatiseByKey(uiState.selectedTreatiseKey);
+        if (!treatise) {
+          uiState.selectedTreatiseKey = null;
         } else {
-          return renderSingleTreatisePage(treatise, plan);
+          return renderSingleTreatisePage(treatise);
         }
       }
 
@@ -3568,13 +4188,27 @@
       return `
         <div class="section-banner">
           <h2>6. 自己取説（実証発表・閲覧）</h2>
-          <p>検証を経た「あなたの取扱説明書」の一覧です。タップすると古文書・論文の1ページが開きます。</p>
+          <p>検証や統合を経た「あなたの取扱説明書」の一覧です。新規登録・編集・削除・合体もここから行えます。</p>
         </div>
 
         <div class="manuscript-card">
           <div class="card-header-row">
-            <h3 class="card-title">表示条件・並び順</h3>
-            <span class="badge badge-sage">公開中 ${treatises.length}件${hiddenCount > 0 ? ` ／ 非表示 ${hiddenCount}件` : ''}</span>
+            <h3 class="card-title">表示条件・操作メニュー</h3>
+            <span class="badge badge-sage">公開中 ${appData.treatises.filter(t => t.visible).length}件${hiddenCount > 0 ? ` ／ 非表示 ${hiddenCount}件` : ''}</span>
+          </div>
+
+          <div class="row-actions" style="margin-top:0;margin-bottom:10px;">
+            <button type="button" class="btn-gold btn-sm" onclick="startNewStandaloneTreatise()">
+              ＋ 取説を新規登録
+            </button>
+            <button type="button" class="btn-sage btn-sm" onclick="openMergeTreatisesModal()" ${appData.treatises.length < 2 ? 'disabled' : ''}>
+              🔗 複数の取説を合体
+            </button>
+            ${hiddenCount > 0 ? `
+              <button type="button" class="btn-sm ${uiState.publishShowHidden ? 'btn-primary' : ''}" onclick="uiState.publishShowHidden = !uiState.publishShowHidden; render();">
+                ${uiState.publishShowHidden ? '👁 非表示も表示中' : `🙈 非表示(${hiddenCount}件)を表示`}
+              </button>
+            ` : ''}
           </div>
 
           <div class="filter-bar">
@@ -3592,87 +4226,133 @@
 
           ${treatises.length === 0 ? `
             <div class="empty-state">
-              表示対象の自己取説がありません。「5. 取説構築」で発表区分と表示設定を確認してください。
+              表示対象の自己取説がありません。<br/>上の「＋ 取説を新規登録」または「5. 取説構築」から作成できます。
             </div>
-          ` : treatises.map((t, idx) => `
-            <div class="milestone-item" style="background:#FFFDF7;">
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
-                <div>
-                  <span class="badge badge-gold">${escapeHtml(t.genre)}</span>
-                  <span class="badge badge-crimson">${escapeHtml(t.publishStatus)}</span>
+          ` : treatises.map((t, idx) => {
+            const key = getTreatiseKey(t);
+            return `
+              <div class="milestone-item" style="background:${t.visible ? '#FFFDF7' : '#EFE9DF'};">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <div>
+                    <span class="badge badge-gold">${escapeHtml(t.genre)}</span>
+                    <span class="badge badge-crimson">${escapeHtml(t.publishStatus)}</span>
+                    ${t.isMerged ? `<span class="badge badge-sage">🔗 合体取説</span>` : ''}
+                    ${!t.visible ? `<span class="badge" style="background:#DFD7CB;color:var(--ink-muted);">非表示</span>` : ''}
+                  </div>
+                  <div style="display:flex;gap:4px;">
+                    <button type="button" class="btn-sm" onclick="moveTreatiseOrder('${escapeHtml(key)}', -1)" ${idx === 0 ? 'disabled' : ''} title="上へ移動">▲</button>
+                    <button type="button" class="btn-sm" onclick="moveTreatiseOrder('${escapeHtml(key)}', 1)" ${idx === treatises.length - 1 ? 'disabled' : ''} title="下へ移動">▼</button>
+                  </div>
                 </div>
-                <div style="display:flex;gap:4px;">
-                  <button type="button" class="btn-sm" onclick="moveTreatiseOrder('${t.planId}', -1)" ${idx === 0 ? 'disabled' : ''} title="上へ移動">▲</button>
-                  <button type="button" class="btn-sm" onclick="moveTreatiseOrder('${t.planId}', 1)" ${idx === treatises.length - 1 ? 'disabled' : ''} title="下へ移動">▼</button>
+
+                <h4 class="card-title" style="margin-top:8px;font-size:17px;cursor:pointer;color:var(--navy);" onclick="openSingleTreatise('${escapeHtml(key)}')">
+                  📜 ${escapeHtml(t.title)}
+                </h4>
+                <p class="form-hint" style="margin-top:4px;color:var(--ink-secondary);white-space:pre-line;">
+                  ${escapeHtml(t.conclusion)}
+                </p>
+
+                <div class="row-actions">
+                  <button type="button" class="btn-primary btn-sm" onclick="openSingleTreatise('${escapeHtml(key)}')">
+                    1ページで読む
+                  </button>
+                  <button type="button" class="btn-sm" onclick="editTreatiseByKey('${escapeHtml(key)}')">
+                    ✎ 編集
+                  </button>
+                  <button type="button" class="btn-sm" onclick="toggleTreatiseVisibility('${escapeHtml(key)}')">
+                    ${t.visible ? '🙈 非表示' : '👁 再表示'}
+                  </button>
+                  <button type="button" class="btn-sm btn-crimson" onclick="deleteTreatiseByKey('${escapeHtml(key)}')">
+                    🗑 削除
+                  </button>
                 </div>
               </div>
-
-              <h4 class="card-title" style="margin-top:8px;font-size:17px;cursor:pointer;color:var(--navy);" onclick="openSingleTreatise('${t.planId}')">
-                📜 ${escapeHtml(t.title)}
-              </h4>
-              <p class="form-hint" style="margin-top:4px;color:var(--ink-secondary);">
-                ${escapeHtml(t.conclusion)}
-              </p>
-
-              <div class="row-actions">
-                <button type="button" class="btn-primary btn-sm" onclick="openSingleTreatise('${t.planId}')">
-                  1ページで読む
-                </button>
-                <button type="button" class="btn-sm" onclick="jumpToBuildTreatise('${t.planId}')">
-                  ✎ 編集
-                </button>
-                <button type="button" class="btn-sm btn-crimson" onclick="hideTreatiseOneTap('${t.planId}')">
-                  🙈 非表示
-                </button>
-              </div>
-            </div>
-          `).join('')}
+            `;
+          }).join('')}
         </div>
       `;
     }
 
-    function renderSingleTreatisePage(treatise, plan) {
-      const records = appData.records.filter(r => r.planId === plan.id);
-      const chartsToShow = treatise.selectedCharts || [];
+    function getTreatiseChartSources(treatise) {
+      const chartsToShow = Array.isArray(treatise.selectedCharts) ? treatise.selectedCharts : [];
+      if (chartsToShow.length === 0) return [];
+
+      const sourcePlanIds = Array.isArray(treatise.sourcePlanIds) && treatise.sourcePlanIds.length > 0
+        ? treatise.sourcePlanIds
+        : (treatise.planId ? [treatise.planId] : []);
+
+      const validPlans = sourcePlanIds
+        .map(pid => appData.plans.find(p => p.id === pid))
+        .filter(Boolean);
+
+      if (validPlans.length === 0) return [];
+
+      const result = [];
+      validPlans.forEach((plan, pIdx) => {
+        const planCharts = (plan.chartTypes || []).filter(ct => chartsToShow.includes(ct));
+        const records = appData.records.filter(r => r.planId === plan.id);
+        planCharts.forEach(type => {
+          result.push({
+            canvasId: `treatise-chart-${pIdx}-${type}`,
+            type,
+            plan,
+            records,
+            showPlanPrefix: validPlans.length > 1
+          });
+        });
+      });
+      return result;
+    }
+
+    function renderSingleTreatisePage(treatise) {
+      const key = getTreatiseKey(treatise);
+      const chartSources = getTreatiseChartSources(treatise);
 
       return `
         <div style="margin-bottom:10px;">
-          <button type="button" class="btn-sm" onclick="uiState.selectedTreatisePlanId = null; render();">
+          <button type="button" class="btn-sm" onclick="uiState.selectedTreatiseKey = null; render();">
             ← 一覧へ戻る
           </button>
         </div>
 
         <article class="treatise-paper">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
-            <span class="treatise-seal">${escapeHtml(treatise.publishStatus)}</span>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <span class="treatise-seal">${escapeHtml(treatise.publishStatus)}</span>
+              ${treatise.isMerged ? `<span class="badge badge-sage">🔗 合体手稿</span>` : ''}
+            </div>
             <span class="badge badge-gold">領域：${escapeHtml(treatise.genre)}</span>
           </div>
 
           <h2 class="treatise-title">${escapeHtml(treatise.title)}</h2>
           <div class="card-meta">最終編纂：${escapeHtml(formatDatetime(treatise.updatedAt))}</div>
 
-          <section class="treatise-block">
-            <div class="treatise-block-label">Ⅰ. 仮説（Hypothesis）</div>
-            <p style="margin:4px 0 0;">${escapeHtml(treatise.hypothesis)}</p>
-          </section>
+          ${treatise.hypothesis ? `
+            <section class="treatise-block">
+              <div class="treatise-block-label">Ⅰ. 仮説・背景（Hypothesis）</div>
+              <p style="margin:4px 0 0;white-space:pre-line;">${escapeHtml(treatise.hypothesis)}</p>
+            </section>
+          ` : ''}
 
           <section class="treatise-block">
             <div class="treatise-block-label">Ⅱ. 実験内容・観測結果（Experiment & Findings）</div>
             <p style="margin:4px 0 0;white-space:pre-line;">${escapeHtml(treatise.experimentSummary)}</p>
           </section>
 
-          ${chartsToShow.length > 0 ? `
+          ${chartSources.length > 0 ? `
             <section class="treatise-block">
               <div class="treatise-block-label">Ⅲ. 観測図表（Observational Charts）</div>
-              ${chartsToShow.map(type => `
+              ${chartSources.map(item => `
                 <div class="chart-box" style="margin-top:8px;">
                   <div class="chart-box-header">
-                    <h4 class="chart-box-title">${escapeHtml(CHART_TYPES[type] ? CHART_TYPES[type].label : type)}</h4>
+                    <h4 class="chart-box-title">
+                      ${item.showPlanPrefix ? `[${escapeHtml(getPlanSelectorTitle(item.plan))}] ` : ''}${escapeHtml(CHART_TYPES[item.type] ? CHART_TYPES[item.type].label : item.type)}
+                    </h4>
                   </div>
                   <div class="chart-canvas-wrap">
-                    <canvas id="treatise-chart-${type}"></canvas>
+                    <canvas id="${item.canvasId}"></canvas>
                   </div>
-                  ${type === 'bar' ? renderRegressionSummaryHtml(plan, records) : ''}
+                  ${item.type === 'bar' ? renderRegressionSummaryHtml(item.plan, item.records) : ''}
                 </div>
               `).join('')}
             </section>
@@ -3680,17 +4360,20 @@
 
           <section class="treatise-block">
             <div class="treatise-block-label">Ⅳ. 結論・自己取扱ルール（Conclusion）</div>
-            <div class="treatise-conclusion">
+            <div class="treatise-conclusion" style="white-space:pre-line;">
               ${escapeHtml(treatise.conclusion)}
             </div>
           </section>
 
           <div class="treatise-footer-actions">
-            <button type="button" class="btn-primary" style="flex:1;" onclick="jumpToBuildTreatise('${treatise.planId}')">
+            <button type="button" class="btn-primary" style="flex:1;" onclick="editTreatiseByKey('${escapeHtml(key)}')">
               ✎ この自己取説を編集する
             </button>
-            <button type="button" class="btn-crimson" style="flex:1;" onclick="hideTreatiseOneTap('${treatise.planId}')">
+            <button type="button" style="flex:1;" onclick="hideTreatiseOneTap('${escapeHtml(key)}')">
               🙈 非表示にする
+            </button>
+            <button type="button" class="btn-crimson" style="flex:1;" onclick="deleteTreatiseByKey('${escapeHtml(key)}')">
+              🗑 削除する
             </button>
           </div>
         </article>
@@ -3698,46 +4381,37 @@
     }
 
     function mountTreatiseCharts() {
-      if (!uiState.selectedTreatisePlanId) return;
-      const treatise = appData.treatises.find(t => t.planId === uiState.selectedTreatisePlanId);
-      const plan = appData.plans.find(p => p.id === uiState.selectedTreatisePlanId);
-      if (!treatise || !plan) return;
-      const records = appData.records.filter(r => r.planId === plan.id);
-      (treatise.selectedCharts || []).forEach(type => {
-        activeCharts[`treatise_${type}`] = buildChartInstance(`treatise-chart-${type}`, type, plan, records, true);
+      if (!uiState.selectedTreatiseKey) return;
+      const treatise = findTreatiseByKey(uiState.selectedTreatiseKey);
+      if (!treatise) return;
+      const chartSources = getTreatiseChartSources(treatise);
+      chartSources.forEach(item => {
+        activeCharts[item.canvasId] = buildChartInstance(item.canvasId, item.type, item.plan, item.records, true);
       });
     }
 
-    function openSingleTreatise(planId) {
-      uiState.selectedTreatisePlanId = planId;
+    function openSingleTreatise(key) {
+      uiState.selectedTreatiseKey = key;
       uiState.view = 'publish';
       render();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
-    function jumpToBuildTreatise(planId) {
-      uiState.selectedTreatisePlanId = null;
-      uiState.selectedPlanIdForBuild = planId;
-      uiState.view = 'build';
-      render();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-
-    function hideTreatiseOneTap(planId) {
-      const idx = appData.treatises.findIndex(t => t.planId === planId);
+    function hideTreatiseOneTap(key) {
+      const idx = appData.treatises.findIndex(t => getTreatiseKey(t) === key);
       if (idx === -1) return;
       appData.treatises[idx].visible = false;
       appData.treatises[idx].updatedAt = getNowLocalDatetime();
-      uiState.selectedTreatisePlanId = null;
+      uiState.selectedTreatiseKey = null;
       persistAndRender();
       showToast('自己取説を非表示にしました');
     }
 
-    function moveTreatiseOrder(planId, delta) {
+    function moveTreatiseOrder(key, delta) {
       uiState.publishSortMode = 'MANUAL';
       const ordered = [...appData.treatises].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
       ordered.forEach((item, i) => { item.order = i; });
-      const idx = ordered.findIndex(t => t.planId === planId);
+      const idx = ordered.findIndex(t => getTreatiseKey(t) === key);
       const targetIdx = idx + delta;
       if (idx < 0 || targetIdx < 0 || targetIdx >= ordered.length) return;
 
