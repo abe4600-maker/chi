@@ -799,7 +799,7 @@
     const CHART_TYPES = {
       line: {
         id: 'line',
-        label: '推移の折れ線グラフ（同一日付は加算表示）',
+        label: '推移の折れ線グラフ（同一日付は加算表示・最低値0固定）',
         shortLabel: '推移折れ線（日別加算）'
       },
       bar: {
@@ -1971,7 +1971,7 @@
             <label class="checkbox-card">
               <input type="checkbox" class="plan-chart-cb" value="line" ${selectedChartTypes.includes('line') ? 'checked' : ''} onchange="toggleChartConfigFields()" />
               <div>
-                <strong>1. 推移の折れ線グラフ（日付 ＋ 数値・同一日付は加算）</strong>
+                <strong>1. 推移の折れ線グラフ（日付 ＋ 数値・同一日付は加算・最低値0固定）</strong>
                 <div class="form-hint">同じ日付の記録がある場合は数値を加算してプロットします</div>
               </div>
             </label>
@@ -2622,6 +2622,16 @@
         parts.push(`割合[${pieStr}]`);
       }
 
+      const msUpdates = r.milestoneUpdates || {};
+      const msList = plan.milestones || [];
+      const msSummaryParts = [];
+      msList.forEach((ms, idx) => {
+        if (msUpdates[ms.id]) {
+          const u = msUpdates[ms.id];
+          msSummaryParts.push(`#${idx + 1}:${u.progress ?? 0}%${u.achievedDate ? `(${u.achievedDate}達成)` : ''}`);
+        }
+      });
+
       return `
         <div class="milestone-item">
           <div style="display:flex;justify-content:space-between;align-items:center;">
@@ -2633,6 +2643,7 @@
           </div>
           <p style="margin:8px 0 4px;font-size:14px;">${escapeHtml(r.memo)}</p>
           ${parts.length ? `<div class="form-hint" style="color:var(--navy);font-weight:600;">数値：${escapeHtml(parts.join(' ｜ '))}</div>` : ''}
+          ${msSummaryParts.length ? `<div class="form-hint" style="color:var(--sage);font-weight:600;">マイルストーン：${escapeHtml(msSummaryParts.join(' ／ '))}</div>` : ''}
         </div>
       `;
     }
@@ -2758,42 +2769,109 @@
     function openEditRecordModal(recId) {
       const rec = appData.records.find(r => r.id === recId);
       if (!rec) return;
+      const plan = appData.plans.find(p => p.id === rec.planId);
+      const cfg = (plan && plan.chartConfig) || {};
+      const pieLabels = cfg.pieLabels || ['要素A', '要素B', '要素C', '要素D'];
+      const existingPie = Array.isArray(rec.pieValues) ? rec.pieValues : ['', '', '', ''];
+      const milestones = (plan && Array.isArray(plan.milestones)) ? plan.milestones : [];
+      const msUpdates = rec.milestoneUpdates || {};
+
       const panel = document.getElementById('modal-panel');
       panel.innerHTML = `
         <div class="card-header-row">
-          <h3 class="card-title">実証記録の編集</h3>
+          <div>
+            <h3 class="card-title">実証記録の編集（全項目修正可）</h3>
+            ${plan ? `<div class="card-meta">対象仮説：${escapeHtml(getPlanSelectorTitle(plan))}</div>` : ''}
+          </div>
           <button type="button" class="btn-sm" onclick="closeModal()">✕ 閉じる</button>
         </div>
         <form onsubmit="saveEditedRecord(event, '${rec.id}')">
           <div class="form-group">
-            <label class="form-label">記録日時</label>
+            <label class="form-label" for="edit-rec-dt">記録日時</label>
             <input type="datetime-local" id="edit-rec-dt" value="${escapeHtml(rec.recordedAt)}" required />
           </div>
+
           <div class="form-group">
-            <label class="form-label">実験内容・発見メモ</label>
+            <label class="form-label" for="edit-rec-memo">実験内容・発見メモ</label>
             <textarea id="edit-rec-memo" required>${escapeHtml(rec.memo)}</textarea>
           </div>
-          <div class="grid-2">
-            <div class="form-group">
-              <label class="form-label">折れ線数値</label>
-              <input type="number" step="any" id="edit-rec-line" value="${rec.lineValue ?? ''}" />
+
+          <div class="milestone-item" style="background:#F5EFE4;border-color:var(--border-gold);margin-bottom:12px;">
+            <div class="form-label" style="color:var(--navy);">分析グラフ用データの編集</div>
+
+            <div class="grid-2">
+              <div class="form-group">
+                <label class="form-label" for="edit-rec-date">折れ線：測定日（同一日は加算）</label>
+                <input type="date" id="edit-rec-date" value="${escapeHtml(rec.date || '')}" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="edit-rec-line">折れ線：${escapeHtml(cfg.lineLabel || '数値')}</label>
+                <input type="number" step="any" id="edit-rec-line" value="${rec.lineValue ?? ''}" placeholder="未入力可" />
+              </div>
             </div>
-            <div class="form-group">
-              <label class="form-label">測定日</label>
-              <input type="date" id="edit-rec-date" value="${escapeHtml(rec.date || '')}" />
+
+            <div class="grid-2">
+              <div class="form-group">
+                <label class="form-label" for="edit-rec-bara">縦軸（Y軸）：${escapeHtml(cfg.barLabelA || 'A数値')}</label>
+                <input type="number" step="any" id="edit-rec-bara" value="${rec.barA ?? ''}" placeholder="未入力可" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="edit-rec-barb">横軸（X軸）：${escapeHtml(cfg.barLabelB || 'B数値')}</label>
+                <input type="number" step="any" id="edit-rec-barb" value="${rec.barB ?? ''}" placeholder="未入力可" />
+              </div>
+            </div>
+
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="form-label">円形割合グラフの数値（A・B・C・D）</label>
+              <div class="grid-2">
+                <div>
+                  <label class="form-hint">${escapeHtml(pieLabels[0] || '要素A')}</label>
+                  <input type="number" step="any" id="edit-rec-pie-0" value="${existingPie[0] !== undefined && existingPie[0] !== null ? existingPie[0] : ''}" placeholder="0" />
+                </div>
+                <div>
+                  <label class="form-hint">${escapeHtml(pieLabels[1] || '要素B')}</label>
+                  <input type="number" step="any" id="edit-rec-pie-1" value="${existingPie[1] !== undefined && existingPie[1] !== null ? existingPie[1] : ''}" placeholder="0" />
+                </div>
+                <div>
+                  <label class="form-hint">${escapeHtml(pieLabels[2] || '要素C')}</label>
+                  <input type="number" step="any" id="edit-rec-pie-2" value="${existingPie[2] !== undefined && existingPie[2] !== null ? existingPie[2] : ''}" placeholder="0" />
+                </div>
+                <div>
+                  <label class="form-hint">${escapeHtml(pieLabels[3] || '要素D')}</label>
+                  <input type="number" step="any" id="edit-rec-pie-3" value="${existingPie[3] !== undefined && existingPie[3] !== null ? existingPie[3] : ''}" placeholder="0" />
+                </div>
+              </div>
             </div>
           </div>
-          <div class="grid-2">
+
+          ${milestones.length > 0 ? `
             <div class="form-group">
-              <label class="form-label">縦軸 A数値</label>
-              <input type="number" step="any" id="edit-rec-bara" value="${rec.barA ?? ''}" />
+              <label class="form-label">マイルストーンの進捗・達成日の編集</label>
+              ${milestones.map((ms, idx) => {
+                const currentUpdate = msUpdates[ms.id] || { progress: ms.progress ?? 0, achievedDate: ms.achievedDate || '' };
+                return `
+                  <div class="milestone-item">
+                    <div style="font-size:12px;font-weight:700;margin-bottom:6px;">
+                      #${idx + 1} 目標日: ${escapeHtml(ms.targetDate || '未定')} ／ 基準: ${escapeHtml(ms.targetValue || '-')}
+                      ${ms.note ? `（${escapeHtml(ms.note)}）` : ''}
+                    </div>
+                    <div class="grid-2">
+                      <div class="form-group" style="margin-bottom:0;">
+                        <label class="form-label">進捗率（%）</label>
+                        <input type="number" min="0" max="100" class="edit-ms-progress-input" data-ms-id="${ms.id}" value="${Number(currentUpdate.progress || 0)}" />
+                      </div>
+                      <div class="form-group" style="margin-bottom:0;">
+                        <label class="form-label">達成日</label>
+                        <input type="date" class="edit-ms-achieved-input" data-ms-id="${ms.id}" value="${escapeHtml(currentUpdate.achievedDate || '')}" />
+                      </div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
             </div>
-            <div class="form-group">
-              <label class="form-label">横軸 B数値</label>
-              <input type="number" step="any" id="edit-rec-barb" value="${rec.barB ?? ''}" />
-            </div>
-          </div>
-          <button type="submit" class="btn-primary" style="width:100%;">保存する</button>
+          ` : ''}
+
+          <button type="submit" class="btn-primary" style="width:100%;">全項目を保存する</button>
         </form>
       `;
       openModal();
@@ -2803,23 +2881,60 @@
       e.preventDefault();
       const idx = appData.records.findIndex(r => r.id === recId);
       if (idx === -1) return;
+
+      const recordedAt = document.getElementById('edit-rec-dt').value;
+      const memo = document.getElementById('edit-rec-memo').value.trim();
+      if (!memo) {
+        showToast('実験内容・発見メモを入力してください');
+        return;
+      }
+
+      const dateVal = document.getElementById('edit-rec-date').value || recordedAt.slice(0, 10);
       const lineV = document.getElementById('edit-rec-line').value;
       const barAV = document.getElementById('edit-rec-bara').value;
       const barBV = document.getElementById('edit-rec-barb').value;
+
+      const pieRawList = ['edit-rec-pie-0', 'edit-rec-pie-1', 'edit-rec-pie-2', 'edit-rec-pie-3']
+        .map(id => document.getElementById(id)?.value ?? '');
+      const hasAnyPieInput = pieRawList.some(v => v !== '');
+      const pieValues = hasAnyPieInput
+        ? pieRawList.map(v => (v !== '' ? Number(v) : 0))
+        : null;
+
+      const plan = appData.plans.find(p => p.id === appData.records[idx].planId);
+      const milestoneUpdates = { ...(appData.records[idx].milestoneUpdates || {}) };
+      document.querySelectorAll('.edit-ms-progress-input').forEach(inp => {
+        const msId = inp.dataset.msId;
+        const prog = Math.max(0, Math.min(100, Number(inp.value || 0)));
+        const achInp = document.querySelector(`.edit-ms-achieved-input[data-ms-id="${msId}"]`);
+        const achDate = achInp ? achInp.value : '';
+        milestoneUpdates[msId] = { progress: prog, achievedDate: achDate };
+
+        if (plan && Array.isArray(plan.milestones)) {
+          const msObj = plan.milestones.find(m => m.id === msId);
+          if (msObj) {
+            msObj.progress = prog;
+            msObj.achievedDate = achDate;
+          }
+        }
+      });
+
       appData.records[idx] = {
         ...appData.records[idx],
-        recordedAt: document.getElementById('edit-rec-dt').value,
-        memo: document.getElementById('edit-rec-memo').value.trim(),
-        date: document.getElementById('edit-rec-date').value,
+        recordedAt,
+        memo,
+        date: dateVal,
         lineValue: lineV !== '' ? Number(lineV) : '',
         barA: barAV !== '' ? Number(barAV) : '',
-        barB: barBV !== '' ? Number(barBV) : ''
+        barB: barBV !== '' ? Number(barBV) : '',
+        pieValues,
+        milestoneUpdates
       };
-      const plan = appData.plans.find(p => p.id === appData.records[idx].planId);
+
       touchPlanUpdatedAt(plan);
       closeModal();
       persistAndRender();
-      showToast('記録を更新しました');
+      showToast('記録の全項目を更新しました');
     }
 
     function deleteRecord(recId) {
@@ -2835,7 +2950,7 @@
     }
 
     /* =========================================================================
-       4. 分析ページ（同一日付加算の折れ線 ＋ A縦軸/B横軸の相関図＋近似曲線・近似値）
+       4. 分析ページ（同一日付加算の折れ線[最低値0固定] ＋ A縦軸/B横軸の相関図＋近似曲線・近似値）
        ========================================================================= */
     function computeLinearRegression(points) {
       if (!Array.isArray(points) || points.length < 2) return null;
@@ -2948,7 +3063,7 @@
       return `
         <div class="section-banner">
           <h2>4. 分析ページ（観測データ解析）</h2>
-          <p>同一日付の数値は加算表示する推移折れ線、Aを縦軸・Bを横軸とした相関図（近似曲線・近似値付）を描画します。</p>
+          <p>同一日付の数値は加算表示する推移折れ線（最低値0固定）、Aを縦軸・Bを横軸とした相関図（近似曲線・近似値付）を描画します。</p>
         </div>
 
         <div class="manuscript-card">
@@ -3077,7 +3192,7 @@
 
     /**
      * Chart.js 描画ヘルパー
-     * - line: 同一日付（date）の推移数値（lineValue）を加算して折れ線表示
+     * - line: 同一日付（date）の推移数値（lineValue）を加算して折れ線表示（Y軸最低値0固定）
      * - bar: 縦軸（Y軸）をA数値（barA）、横軸（X軸）をB数値（barB）とした相関図（scatter）＋近似曲線・近似値
      * - pie: A〜D割合ドーナツグラフ
      */
@@ -3141,7 +3256,12 @@
             },
             scales: {
               x: { ticks: { color: textColor }, grid: { color: gridColor } },
-              y: { ticks: { color: textColor }, grid: { color: gridColor } }
+              y: {
+                min: 0,
+                beginAtZero: true,
+                ticks: { color: textColor },
+                grid: { color: gridColor }
+              }
             }
           }
         });
