@@ -815,7 +815,7 @@
       selectedPlanIdForRecord: null,
       selectedPlanIdForAnalyze: null,
       selectedPlanIdForBuild: null,
-      publishFilterStatus: 'PUBLISHED_ONLY', // 初期値：発表済（公開・殿堂入り）のみ
+      publishFilterStatus: 'PUBLISHED_ONLY',
       publishFilterGenre: 'ALL',
       publishSearchQuery: '',
       publishSortMode: 'MANUAL',
@@ -1222,7 +1222,6 @@
     }
 
     function render() {
-      // 検索ボックス入力中のカーソル位置を保持
       const activeEl = document.activeElement;
       let focusInfo = null;
       if (activeEl && activeEl.id && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA')) {
@@ -3049,7 +3048,7 @@
                 <label class="form-label" for="analyze-plan-select">分析する仮説を選択</label>
                 <select id="analyze-plan-select" onchange="uiState.selectedPlanIdForAnalyze = this.value; render();">
                   ${selectOptionsList.map(p => `
-                    <option value="${p.id}" ${selectedPlan && p.id === currentPlanId(selectedPlan) ? 'selected' : ''}>
+                    <option value="${p.id}" ${selectedPlan && p.id === selectedPlan.id ? 'selected' : ''}>
                       【${escapeHtml(getPlanSelectorTitle(p))}】 [${escapeHtml(p.genre)}] ${escapeHtml(p.hypothesisText)}
                     </option>
                   `).join('')}
@@ -3118,10 +3117,6 @@
           </form>
         ` : ''}
       `;
-    }
-
-    function currentPlanId(p) {
-      return p ? p.id : '';
     }
 
     function submitDirectRecordFromAnalyze(e, planId) {
@@ -3637,7 +3632,7 @@
         if (statusMode === 'HIDDEN_ONLY') {
           return !t.visible;
         }
-        return true; // 'ALL'：発表済・下書き・非表示すべて
+        return true;
       });
 
       const genreFiltered = uiState.publishFilterGenre === 'ALL'
@@ -3809,8 +3804,10 @@
           </section>
 
           <section class="treatise-block">
-            <div class="treatise-block-label">Ⅱ. 実験内容・観測結果（Experiment & Findings）</div>
-            <p style="margin:4px 0 0;white-space:pre-line;">${escapeHtml(treatise.experimentSummary)}</p>
+            <div class="treatise-block-label">Ⅱ. 結論・自己取扱ルール（Conclusion）</div>
+            <div class="treatise-conclusion">
+              ${escapeHtml(treatise.conclusion)}
+            </div>
           </section>
 
           ${chartsToShow.length > 0 ? `
@@ -3831,10 +3828,8 @@
           ` : ''}
 
           <section class="treatise-block">
-            <div class="treatise-block-label">Ⅳ. 結論・自己取扱ルール（Conclusion）</div>
-            <div class="treatise-conclusion">
-              ${escapeHtml(treatise.conclusion)}
-            </div>
+            <div class="treatise-block-label">Ⅳ. 実験内容・観測結果（Experiment & Findings）</div>
+            <p style="margin:4px 0 0;white-space:pre-line;">${escapeHtml(treatise.experimentSummary)}</p>
           </section>
 
           <div class="treatise-footer-actions">
